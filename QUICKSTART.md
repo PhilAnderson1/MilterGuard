@@ -105,14 +105,16 @@ enabling spam and scam rejection.
 
 ### Recommended next steps
 
+- **Familiarise yourself with MilterGuard administration.** Use command mode
+  to review filtering activity and rejections, and to manage allowlists,
+  blocklists, and IP reputation. You can also enable email commands to retrieve
+  rejected messages and administer MilterGuard from your inbox. See
+  [Administration commands](OPERATING_GUIDE.md#administration-commands).
 - **Reduce unnecessary AI scans.** Scam and malware emails often claim to come
   from the recipient's own domain. If this server is the only legitimate mail
   source for your domains, list them in `authenticated_only_sender_domains` to
   reject these impersonation attempts before AI scanning. See
   [Rejection without AI analysis](OPERATING_GUIDE.md#rejection-without-ai-analysis).
-- **Manage MilterGuard by email.** Enable email commands to review filtering
-  activity, retrieve rejected messages, and manage allowlists and blocklists
-  from your inbox. See [Email commands](OPERATING_GUIDE.md#email-commands).
 
 For further configuration and troubleshooting, see the
 [Operating Guide](OPERATING_GUIDE.md).

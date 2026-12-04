@@ -93,22 +93,40 @@ The supplied configuration uses OpenRouter; add your API key to get started.
 Follow the [Quick Start](QUICKSTART.md) to connect MilterGuard to Postfix,
 check its decisions in accept mode, and enable rejection.
 
-## Performance (early results)
+## Production performance — two-month evaluation
 
-From 30 September to 4 November 2026, one production mail server accepted 397
-inbound messages and recorded 792 MilterGuard rejections. There was one
-false-positive rejection, two spam messages were accepted, and one scam message
-was accepted.
+Between 30 September and 4 December 2026, MilterGuard processed
+2,769 inbound messages on a single production mail server.
 
-Testing used Qwen3.6-35B-A3B through OpenRouter, with automatic learning of
-trusted senders enabled.
+| Metric | Month 1 | Month 2 | Overall |
+|---|---:|---:|---:|
+| Messages processed | 1,189 | 1,580 | 2,769 |
+| Accepted | 397 | 434 | 831 |
+| Rejected | 792 | 1,146 | 1,938 |
+| False positives | 1 | 0 | 1 |
+| False negatives | 3 | 7 | 10 |
+| Filtering accuracy | 99.66% | 99.56% | **99.60%** |
 
-These observations represent an approximate overall filtering accuracy of
-99.7%. Estimated OpenRouter usage cost $1.85 over the five-week period, based
-on an average of $0.37 per week.
+Testing used Qwen3.6-35B-A3B through OpenRouter, with automatic
+learning of trusted correspondents enabled.
 
-These are early production observations, not a comparative benchmark.
-Evaluation is ongoing.
+### Second-month efficiency and operating costs
+
+- 64.3% of accepted messages were handled by the automatically
+  maintained correspondent whitelist.
+- 20.2% of rejections were based on IP reputation.
+- 44.2% of all inbound messages were handled without AI content
+  classification.
+- OpenRouter API charges for the period: **$0.41**.
+- API cost per 1,000 inbound messages: **$0.26**.
+- Projected annual API cost at this traffic level: approximately $5.
+
+As MilterGuard accumulates knowledge of trusted correspondents
+and malicious IP addresses, fewer messages require AI evaluation,
+reducing ongoing inference costs.
+
+These are early production observations from a single mail server,
+not a controlled or comparative benchmark. Evaluation is ongoing.
 
 ## Documentation
 
