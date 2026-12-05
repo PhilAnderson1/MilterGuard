@@ -62,6 +62,58 @@ func TestCurrentCatalogueExamples(t *testing.T) {
 	}
 }
 
+func TestSchemaV2AndV3CataloguesProduceTheSameRequest(t *testing.T) {
+	directory := t.TempDir()
+	load := func(t *testing.T, version string, v3 bool) Catalogues {
+		t.Helper()
+		replay := ""
+		history := ""
+		if v3 {
+			replay = "    reasoning_replay:\n      text_field: reasoning_content\n      details_field: reasoning_details\n      profile_text_fields:\n        example: alternate_reasoning\n"
+			history = "    reasoning_history: preserve\n"
+		}
+		endpoints := "schema_version: " + version + "\nendpoints:\n  example:\n    protocol: openai_chat\n    path: /chat/completions\n" + replay + "    requests:\n      effort:\n        reasoning_effort: $effort\n    effort_values: [low, high]\n"
+		profiles := "schema_version: " + version + "\nprofiles:\n  example:\n" + history + "    options:\n      - id: high\n        label: High\n        mode: effort\n        effort: high\n"
+		endpointsPath := filepath.Join(directory, "endpoints-v"+version+".yaml")
+		profilesPath := filepath.Join(directory, "profiles-v"+version+".yaml")
+		if err := os.WriteFile(endpointsPath, []byte(endpoints), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(profilesPath, []byte(profiles), 0600); err != nil {
+			t.Fatal(err)
+		}
+		catalogues, err := LoadCatalogues(endpointsPath, profilesPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return catalogues
+	}
+
+	var fragments []string
+	for _, test := range []struct {
+		version string
+		v3      bool
+	}{{"2", false}, {"3", true}} {
+		catalogues := load(t, test.version, test.v3)
+		plan, err := CompilePlan(catalogues, "example", "example", map[string]bool{"openai_chat": true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		resolution, err := plan.ResolveLevel(4)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := json.Marshal(resolution.Fragment)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fragments = append(fragments, string(encoded))
+	}
+	if fragments[0] != fragments[1] || fragments[1] != `{"reasoning_effort":"high"}` {
+		t.Fatalf("v2 and v3 fragments = %q; want identical request fragments", fragments)
+	}
+}
+
 func TestNormalizedSelectionAndEmptyProfile(t *testing.T) {
 	plan := currentPlan(t, "gufo", "qwen3_8")
 	for level, want := range []string{"off", "low", "medium", "medium", "high"} {
@@ -158,11 +210,40 @@ func TestStrictCatalogueLoading(t *testing.T) {
 		{"custom tag", "schema_version: 2\nendpoints: !custom {}\n", "tag"},
 		{"null list", "schema_version: 2\nendpoints:\n  x:\n    protocol: openai_chat\n    path: /chat/completions\n    requests: {}\n    effort_values: null\n", "must not be null"},
 		{"traversal", "schema_version: 2\nendpoints:\n  x:\n    protocol: openai_chat\n    path: /../chat/completions\n    requests: {}\n", "traversal"},
+		{"unsupported schema", "schema_version: 4\nendpoints: {}\n", "1, 2, or 3"},
+		{"v2 replay", "schema_version: 2\nendpoints:\n  x:\n    protocol: openai_chat\n    path: /chat/completions\n    reasoning_replay:\n      text_field: reasoning\n    requests: {}\n", "requires schema version 3"},
+		{"unknown replay field", "schema_version: 3\nendpoints:\n  x:\n    protocol: openai_chat\n    path: /chat/completions\n    reasoning_replay:\n      surprise: reasoning\n    requests: {}\n", "surprise"},
+		{"invalid replay field", "schema_version: 3\nendpoints:\n  x:\n    protocol: openai_chat\n    path: /chat/completions\n    reasoning_replay:\n      text_field: true\n    requests: {}\n", "must be a string"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			endpoints := filepath.Join(directory, test.name+".yaml")
 			if err := os.WriteFile(endpoints, []byte(test.endpoints), 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := LoadCatalogues(endpoints, profiles)
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), test.want) {
+				t.Fatalf("error = %v, want text %q", err, test.want)
+			}
+		})
+	}
+}
+
+func TestSchemaV3ReasoningHistoryValidation(t *testing.T) {
+	directory := t.TempDir()
+	endpoints := filepath.Join(directory, "endpoints.yaml")
+	if err := os.WriteFile(endpoints, []byte("schema_version: 3\nendpoints: {}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name, profiles, want string
+	}{
+		{"v2 history", "schema_version: 2\nprofiles:\n  none:\n    reasoning_history: omit\n    options: []\n", "requires schema version 3"},
+		{"invalid history", "schema_version: 3\nprofiles:\n  none:\n    reasoning_history: true\n    options: []\n", "must be a string"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			profiles := filepath.Join(directory, test.name+".yaml")
+			if err := os.WriteFile(profiles, []byte(test.profiles), 0600); err != nil {
 				t.Fatal(err)
 			}
 			_, err := LoadCatalogues(endpoints, profiles)

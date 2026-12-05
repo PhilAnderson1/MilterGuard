@@ -37,20 +37,22 @@ type profileFile struct {
 }
 
 type EndpointDefinition struct {
-	Protocol         string             `yaml:"protocol" json:"protocol"`
-	Path             string             `yaml:"path" json:"path"`
-	Requests         map[string]any     `yaml:"requests" json:"requests"`
-	EffortValues     *[]string          `yaml:"effort_values" json:"effort_values,omitempty"`
-	BudgetMin        *int64             `yaml:"budget_min" json:"budget_min,omitempty"`
-	BudgetMax        *int64             `yaml:"budget_max" json:"budget_max,omitempty"`
-	TemplateDefaults map[string]*string `yaml:"template_defaults" json:"template_defaults,omitempty"`
-	SchemaVersion    int                `yaml:"-" json:"schema_version"`
+	Protocol           string             `yaml:"protocol" json:"protocol"`
+	Path               string             `yaml:"path" json:"path"`
+	Requests           map[string]any     `yaml:"requests" json:"requests"`
+	EffortValues       *[]string          `yaml:"effort_values" json:"effort_values,omitempty"`
+	BudgetMin          *int64             `yaml:"budget_min" json:"budget_min,omitempty"`
+	BudgetMax          *int64             `yaml:"budget_max" json:"budget_max,omitempty"`
+	TemplateDefaults   map[string]*string `yaml:"template_defaults" json:"template_defaults,omitempty"`
+	SchemaVersion      int                `yaml:"-" json:"schema_version"`
+	reasoningReplaySet bool
 }
 
 type ProfileDefinition struct {
-	TemplateParameters map[string]*string `yaml:"template_parameters" json:"template_parameters,omitempty"`
-	Options            []OptionDefinition `yaml:"options" json:"options"`
-	SchemaVersion      int                `yaml:"-" json:"schema_version"`
+	TemplateParameters  map[string]*string `yaml:"template_parameters" json:"template_parameters,omitempty"`
+	Options             []OptionDefinition `yaml:"options" json:"options"`
+	SchemaVersion       int                `yaml:"-" json:"schema_version"`
+	reasoningHistorySet bool
 }
 
 type OptionDefinition struct {
@@ -71,11 +73,18 @@ type Catalogues struct {
 func (endpoint *EndpointDefinition) UnmarshalYAML(node *yaml.Node) error {
 	if err := validateStructuralMapping(node, map[string]bool{
 		"protocol": true, "path": true, "requests": true, "effort_values": true,
-		"budget_min": true, "budget_max": true, "template_defaults": true,
+		"budget_min": true, "budget_max": true, "template_defaults": true, "reasoning_replay": true,
 	}, map[string]bool{
 		"effort_values": true, "budget_min": true, "budget_max": true, "template_defaults": true,
+		"reasoning_replay": true,
 	}); err != nil {
 		return err
+	}
+	reasoningReplay, reasoningReplaySet := mappingValue(node, "reasoning_replay")
+	if reasoningReplaySet {
+		if err := validateReasoningReplay(reasoningReplay); err != nil {
+			return err
+		}
 	}
 	type plain EndpointDefinition
 	var decoded plain
@@ -83,14 +92,19 @@ func (endpoint *EndpointDefinition) UnmarshalYAML(node *yaml.Node) error {
 		return err
 	}
 	*endpoint = EndpointDefinition(decoded)
+	endpoint.reasoningReplaySet = reasoningReplaySet
 	return nil
 }
 
 func (profile *ProfileDefinition) UnmarshalYAML(node *yaml.Node) error {
 	if err := validateStructuralMapping(node,
-		map[string]bool{"template_parameters": true, "options": true},
-		map[string]bool{"template_parameters": true, "options": true}); err != nil {
+		map[string]bool{"template_parameters": true, "options": true, "reasoning_history": true},
+		map[string]bool{"template_parameters": true, "options": true, "reasoning_history": true}); err != nil {
 		return err
+	}
+	reasoningHistory, reasoningHistorySet := mappingValue(node, "reasoning_history")
+	if reasoningHistorySet && (reasoningHistory.Kind != yaml.ScalarNode || reasoningHistory.Tag != "!!str") {
+		return fmt.Errorf("line %d: field reasoning_history must be a string", reasoningHistory.Line)
 	}
 	type plain ProfileDefinition
 	var decoded plain
@@ -98,6 +112,44 @@ func (profile *ProfileDefinition) UnmarshalYAML(node *yaml.Node) error {
 		return err
 	}
 	*profile = ProfileDefinition(decoded)
+	profile.reasoningHistorySet = reasoningHistorySet
+	return nil
+}
+
+func mappingValue(node *yaml.Node, name string) (*yaml.Node, bool) {
+	for index := 0; index < len(node.Content); index += 2 {
+		if node.Content[index].Value == name {
+			return node.Content[index+1], true
+		}
+	}
+	return nil, false
+}
+
+func validateReasoningReplay(node *yaml.Node) error {
+	if err := validateStructuralMapping(node,
+		map[string]bool{"text_field": true, "details_field": true, "profile_text_fields": true},
+		map[string]bool{"text_field": true, "details_field": true, "profile_text_fields": true}); err != nil {
+		return fmt.Errorf("reasoning_replay: %w", err)
+	}
+	for index := 0; index < len(node.Content); index += 2 {
+		key, value := node.Content[index], node.Content[index+1]
+		switch key.Value {
+		case "text_field", "details_field":
+			if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
+				return fmt.Errorf("line %d: reasoning_replay.%s must be a string", value.Line, key.Value)
+			}
+		case "profile_text_fields":
+			if value.Kind != yaml.MappingNode {
+				return fmt.Errorf("line %d: reasoning_replay.profile_text_fields must be a mapping", value.Line)
+			}
+			for fieldIndex := 0; fieldIndex < len(value.Content); fieldIndex += 2 {
+				fieldValue := value.Content[fieldIndex+1]
+				if fieldValue.Kind != yaml.ScalarNode || fieldValue.Tag != "!!str" {
+					return fmt.Errorf("line %d: reasoning_replay.profile_text_fields values must be strings", fieldValue.Line)
+				}
+			}
+		}
+	}
 	return nil
 }
 
@@ -259,8 +311,8 @@ func validateYAMLTree(root *yaml.Node) error {
 }
 
 func validateEndpointFile(path string, file *endpointFile) error {
-	if file.SchemaVersion != 1 && file.SchemaVersion != 2 {
-		return fmt.Errorf("%s: schema_version must be 1 or 2", path)
+	if file.SchemaVersion < 1 || file.SchemaVersion > 3 {
+		return fmt.Errorf("%s: schema_version must be 1, 2, or 3", path)
 	}
 	if file.Endpoints == nil {
 		return fmt.Errorf("%s: endpoints mapping is required", path)
@@ -287,6 +339,9 @@ func validateEndpointFile(path string, file *endpointFile) error {
 		}
 		if file.SchemaVersion == 1 && endpoint.TemplateDefaults != nil {
 			return fmt.Errorf("%s.template_defaults requires schema version 2", field)
+		}
+		if file.SchemaVersion < 3 && endpoint.reasoningReplaySet {
+			return fmt.Errorf("%s.reasoning_replay requires schema version 3", field)
 		}
 		if err := validateParameters(endpoint.TemplateDefaults, field+".template_defaults"); err != nil {
 			return err
@@ -334,8 +389,8 @@ func validateEndpointFile(path string, file *endpointFile) error {
 }
 
 func validateProfileFile(path string, file *profileFile) error {
-	if file.SchemaVersion != 1 && file.SchemaVersion != 2 {
-		return fmt.Errorf("%s: schema_version must be 1 or 2", path)
+	if file.SchemaVersion < 1 || file.SchemaVersion > 3 {
+		return fmt.Errorf("%s: schema_version must be 1, 2, or 3", path)
 	}
 	if file.Profiles == nil {
 		return fmt.Errorf("%s: profiles mapping is required", path)
@@ -351,6 +406,9 @@ func validateProfileFile(path string, file *profileFile) error {
 		}
 		if file.SchemaVersion == 1 && profile.TemplateParameters != nil {
 			return fmt.Errorf("%s.template_parameters requires schema version 2", field)
+		}
+		if file.SchemaVersion < 3 && profile.reasoningHistorySet {
+			return fmt.Errorf("%s.reasoning_history requires schema version 3", field)
 		}
 		if err := validateParameters(profile.TemplateParameters, field+".template_parameters"); err != nil {
 			return err
