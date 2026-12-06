@@ -105,7 +105,12 @@ Between 30 September and 4 December 2026, MilterGuard processed
 | Rejected | 792 | 1,146 | 1,938 |
 | False positives | 1 | 0 | 1 |
 | False negatives | 3 | 7 | 10 |
+| Legitimate mail accepted | 99.75% | 100% | **99.88%** |
 | Filtering accuracy | 99.66% | 99.56% | **99.60%** |
+
+Only one of 822 legitimate messages was incorrectly rejected, giving a
+legitimate-mail acceptance rate of **99.88%** and a false-positive rate of
+**0.12%**.
 
 Testing used Qwen3.6-35B-A3B through OpenRouter, with automatic
 learning of trusted correspondents enabled.
