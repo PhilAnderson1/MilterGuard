@@ -61,12 +61,12 @@ ai:
   use `http://hostname:port/v1`. Use your server's configured base URL and do
   not include `/chat/completions`.
 - `endpoint_type` to the service or local server software being used. The
-  currently defined options are `gufo`, `llama_cpp`, `vllm`, `lm_studio`,
+  currently defined options are `gufo`, `halogen`, `llama_cpp`, `vllm`, `lm_studio`,
   `ollama_openai`, and `openrouter`. Add support for other endpoint types to
   `endpoints.yaml`.
 - `model` to the exact model name accepted by that service.
 - `thinking_profile` to the profile matching the model family. The currently
-  defined options include `qwen3_5`, `qwen3_6`, `qwen3_8`, `gemma4`,
+  defined options include `minicpm5_2b`, `qwen3_5`, `qwen3_6`, `qwen3_8`, `qwen4`, `gemma4`,
   `deepseek_v4`, `deepseek_v4_1`, and `kimi_k2_6`.
   Add support for other model families to `thinking-profiles.yaml`; use `none`
   when the model has no controllable thinking mode.
@@ -74,6 +74,9 @@ ai:
   thinking where supported, or selects the model's lowest available setting.
   Increase it toward `4` only if testing shows a worthwhile improvement;
   MilterGuard maps the value onto the choices supported by the model.
+
+Existing schema v2 endpoint and thinking-profile files still work. The supplied
+files use schema v3.
 - `api_key` to the service credential, or use `api_key_env` to read it from an
   environment variable. For an unauthenticated local server, omit `api_key` or
   set it to `""`; MilterGuard then sends no Authorization header.

@@ -19,9 +19,9 @@ ai:
   # To use OpenRouter, create an account and API key at https://openrouter.ai/.
   endpoint: "https://openrouter.ai/api/v1"
 
-  # Choose your service or server software. Currently available: gufo, llama_cpp, vllm,
-  # lm_studio, ollama_openai, and openrouter. These options are defined in
-  # endpoints_file.
+  # Choose your service or server software. Currently available: gufo, halogen,
+  # llama_cpp, vllm, lm_studio, ollama_openai, and openrouter. These options
+  # are defined in endpoints_file.
   endpoint_type: "openrouter"
 
   # API key for your service. Set to "" or omit if authentication is not required.
@@ -36,8 +36,8 @@ ai:
   model: "qwen/qwen3.6-35b-a3b:exacto"
 
   # Choose the thinking profile matching your model, or none if it has no
-  # controllable thinking mode. Current options include qwen3_5, qwen3_6,
-  # qwen3_8, gemma4, deepseek_v4, deepseek_v4_1, and kimi_k2_6,
+  # controllable thinking mode. Current options include minicpm5_2b, qwen3_5,
+  # qwen3_6, qwen3_8, qwen4, gemma4, deepseek_v4, deepseek_v4_1, and kimi_k2_6,
   # all of which support turning thinking off.
   # These options are defined in profiles_file.
   thinking_profile: "qwen3_6"

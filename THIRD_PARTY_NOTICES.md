@@ -23,26 +23,26 @@ licence texts are reproduced verbatim in `THIRD_PARTY_LICENSES`.
 | github.com/peterh/liner | v1.2.3 | `github.com-peterh-liner.txt` |
 | github.com/prometheus/client_golang | v1.25.0 | `apache-2.0.txt`, `github.com-prometheus-client-golang-notice.txt` |
 | github.com/prometheus/client_model | v0.6.3 | `apache-2.0.txt`, `github.com-prometheus-client-model-notice.txt` |
-| github.com/prometheus/common | v0.73.1 | `apache-2.0.txt`, `github.com-prometheus-common-notice.txt` |
+| github.com/prometheus/common | v0.74.0 | `apache-2.0.txt`, `github.com-prometheus-common-notice.txt` |
 | github.com/prometheus/procfs | v0.23.0 | `apache-2.0.txt`, `github.com-prometheus-procfs-notice.txt` |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | `github.com-remyoudompheng-bigfft.txt` |
 | github.com/tdewolff/parse/v2 (source fork) | v2.8.20 | `github.com-tdewolff-parse-v2.txt` |
 | golang.org/x/net/html (source fork) | x/net v0.62.0 | `golang.org-x-net.txt` |
-| golang.org/x/net | v0.62.0 | `golang.org-x-net.txt` |
-| golang.org/x/sys | v0.49.0 | `golang.org-x-sys.txt` |
-| golang.org/x/text | v0.43.0 | `golang.org-x-text.txt` |
+| golang.org/x/net | v0.63.0 | `golang.org-x-net.txt` |
+| golang.org/x/sys | v0.50.0 | `golang.org-x-sys.txt` |
+| golang.org/x/text | v0.44.0 | `golang.org-x-text.txt` |
 | google.golang.org/protobuf | v1.36.12 | `google.golang.org-protobuf.txt`, `google.golang.org-protobuf-patents.txt` |
 | gopkg.in/yaml.v3 | v3.0.1 | `gopkg.in-yaml.v3.txt` |
 | Mozilla Public Suffix List data embedded by Mox | Mox v0.0.17 snapshot | `mozilla-public-license-2.0.txt` |
 | modernc.org/libc | v1.80.1 | `modernc.org-libc.txt` |
 | Third-party code incorporated by modernc.org/libc | bundled with v1.80.1 | `modernc.org-libc-third-party.md` |
 | modernc.org/mathutil | v1.7.1 | `modernc.org-mathutil.txt` |
-| modernc.org/memory | v1.12.1 | `modernc.org-memory.txt` |
-| mmap-go code incorporated by modernc.org/memory | bundled with v1.12.1 | `modernc.org-memory-mmap-go.txt` |
-| modernc.org/sqlite | v1.62.0 | `modernc.org-sqlite.txt` |
-| Third-party code incorporated by modernc.org/sqlite | bundled with v1.62.0 | `modernc.org-sqlite-third-party.md` |
-| SQLite incorporated by modernc.org/sqlite | bundled with v1.62.0 | `sqlite-public-domain.txt` |
-| sqlite-vec incorporated by modernc.org/sqlite | bundled with v1.62.0 | `sqlite-vec.txt` |
+| modernc.org/memory | v1.13.1 | `modernc.org-memory.txt` |
+| mmap-go code incorporated by modernc.org/memory | bundled with v1.13.1 | `modernc.org-memory-mmap-go.txt` |
+| modernc.org/sqlite | v1.64.0 | `modernc.org-sqlite.txt` |
+| Third-party code incorporated by modernc.org/sqlite | bundled with v1.64.0 | `modernc.org-sqlite-third-party.md` |
+| SQLite incorporated by modernc.org/sqlite | bundled with v1.64.0 | `sqlite-public-domain.txt` |
+| sqlite-vec incorporated by modernc.org/sqlite | bundled with v1.64.0 | `sqlite-vec.txt` |
 
 This inventory covers the external modules compiled into the MilterGuard
 executable. Module versions and the minimum supported Go version are recorded
