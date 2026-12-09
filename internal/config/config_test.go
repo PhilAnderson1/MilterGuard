@@ -1010,6 +1010,37 @@ func TestAttachmentBlockingDefaultsEnabled(t *testing.T) {
 	}
 }
 
+func TestLoadBlockedExtensionsOnlyFromConfiguration(t *testing.T) {
+	tests := []struct {
+		name, settings string
+		want           []string
+	}{
+		{name: "omitted"},
+		{name: "empty", settings: "attachments:\n  blocked_extensions: []\n"},
+		{name: "configured", settings: "attachments:\n  blocked_extensions: [xlam]\n", want: []string{"xlam"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "milterguard.yaml")
+			source := "ai:\n  api_key: test-key\n  model: test-model\nfiltering:\n  sender_domain_allowlist: ''\n" + tt.settings
+			if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := cfg.Attachments.BlockedExtensions
+			if len(got) != len(tt.want) || len(got) > 0 && !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("blocked extensions = %v, want %v", got, tt.want)
+			}
+			if !cfg.Attachments.BlockExecutables || !cfg.Attachments.InspectSignatures || !cfg.Attachments.RejectTypeMismatch {
+				t.Fatal("omitting extension rules must preserve the attachment signature and mismatch defaults")
+			}
+		})
+	}
+}
+
 func TestDefaultsMatchDistributedConfiguration(t *testing.T) {
 	content, err := os.ReadFile("../../configs/milterguard.yaml")
 	if err != nil {
@@ -1034,6 +1065,8 @@ func TestDefaultsMatchDistributedConfiguration(t *testing.T) {
 	// model is never assigned an invented cost.
 	want.AI.InputCostPerMillionTokens = sample.AI.InputCostPerMillionTokens
 	want.AI.OutputCostPerMillionTokens = sample.AI.OutputCostPerMillionTokens
+	// The sample recommends extension rules that must be set explicitly.
+	want.Attachments.BlockedExtensions = sample.Attachments.BlockedExtensions
 	if !reflect.DeepEqual(want, sample) {
 		t.Fatalf("internal defaults differ from distributed configuration:\ninternal: %#v\nsample:   %#v", want, sample)
 	}

@@ -257,6 +257,7 @@ attachments:
   add_ip_reputation_strike: false
 
   # Filename extensions to block, including inside supported archives.
+  # Omit this list or set it to [] to disable filename-extension blocking.
   blocked_extensions:
     - "exe"
     - "com"
@@ -302,6 +303,8 @@ attachments:
     - "msix"
     - "msixbundle"
     - "apk"
+    # Macro-enabled Excel add-ins.
+    - "xlam"
     # Containers and disk images that MilterGuard cannot fully inspect.
     - "cab"
     - "img"

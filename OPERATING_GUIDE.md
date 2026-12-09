@@ -370,6 +370,14 @@ simply renaming an executable does not conceal it. This is deliberately narrower
 than a full antivirus engine and does not identify every form of malicious
 document or exploit.
 
+Set `attachments.blocked_extensions` to the filename extensions you want to
+block. The sample configuration provides a recommended list. An omitted or
+empty list disables filename-extension blocking and the format signature
+checks tied to those entries. General executable signature checks still follow
+`attachments.inspect_file_signatures` when `attachments.block_executables` is
+enabled. If you previously relied on the built-in extension list, copy the
+recommended list into your configuration to retain extension-based blocking.
+
 `attachments.reject_type_mismatch` defaults to `true`. It rejects clear
 mismatches between recognised filename extensions and detected file types,
 including inside inspected archives. A PDF filename containing HTML is one

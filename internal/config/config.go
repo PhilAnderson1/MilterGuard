@@ -381,12 +381,6 @@ func defaults() Config {
 		},
 		Attachments: AttachmentsConfig{
 			BlockExecutables: true, RejectTypeMismatch: true, AddIPReputationStrike: false,
-			BlockedExtensions: []string{
-				"exe", "com", "scr", "pif", "bat", "cmd", "ps1", "vbs", "js", "jse", "msi", "dll", "jar", "lnk", "iso",
-				"cpl", "hta", "htc", "chm", "sct", "scf", "wsf", "wsh", "wsc", "ws", "vb", "vbe", "reg", "url", "website",
-				"jnlp", "application", "appref-ms", "xbap", "msp", "mst", "msu", "app", "appx", "msix", "msixbundle", "apk",
-				"cab", "img", "vhd", "vhdx", "dmg", "one", "onepkg", "7z", "rar", "z",
-			},
 			InspectSignatures: true, InspectArchives: true, MaxAttachmentBytes: 10 << 20,
 			MaxArchiveDepth: 2, MaxArchiveFiles: 100, MaxArchiveUncompressedBytes: 50 << 20,
 			EncryptedArchiveAction: "reject", UnscannableAction: "reject", InvalidMIMEAction: "reject",
