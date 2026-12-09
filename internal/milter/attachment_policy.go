@@ -50,6 +50,9 @@ func (s *attachmentPolicyService) evaluate(ctx context.Context, msg *message.Mes
 		return attachmentPolicyResult{}
 	}
 	if msg.MIMEHeadersTruncated {
+		if !s.cfg.BlockExecutables {
+			return attachmentPolicyResult{}
+		}
 		return attachmentPolicyResult{
 			handled: true, proposed: invalidMIMEConfiguredAction(s.cfg.InvalidMIMEAction), path: "message",
 			detection: "invalid MIME structure", err: errors.New("structural MIME header exceeds the safe parsing limit"),
@@ -70,7 +73,10 @@ func (s *attachmentPolicyService) evaluate(ctx context.Context, msg *message.Mes
 		msg.BodyBytes(),
 	)
 	if finding != nil {
-		return attachmentPolicyResult{handled: true, ipStrike: true, proposed: actionReject, path: finding.Path, detection: finding.Detection}
+		return attachmentPolicyResult{handled: true, ipStrike: !finding.TypeMismatch, proposed: actionReject, path: finding.Path, detection: finding.Detection}
+	}
+	if !s.cfg.BlockExecutables {
+		return attachmentPolicyResult{}
 	}
 	if scanErr == nil && msg.BodyTruncated {
 		scanErr = errors.New("message body was truncated before attachment inspection completed")

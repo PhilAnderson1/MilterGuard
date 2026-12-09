@@ -248,8 +248,12 @@ attachments:
   # Block executable attachments before AI analysis.
   block_executables: true
 
+  # Reject clear mismatches between an attachment's filename and file type.
+  # Applies independently of block_executables, including inside inspected archives.
+  reject_type_mismatch: true
+
   # Add an IP reputation strike when a positively identified prohibited
-  # attachment is rejected. Errors and merely unscannable content never count.
+  # attachment is rejected. Type mismatches and inspection errors never count.
   add_ip_reputation_strike: false
 
   # Filename extensions to block, including inside supported archives.

@@ -58,6 +58,7 @@ filtering:
     - example.com
 attachments:
   block_executables: false
+  reject_type_mismatch: false
   add_ip_reputation_strike: true
 correspondents:
   scope: global
@@ -82,6 +83,9 @@ logging:
 	cfg, err := Load(writeConfig(t, valid))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if cfg.Attachments.RejectTypeMismatch {
+		t.Fatal("attachment type mismatch check must be disabled by explicit opt-out")
 	}
 	if cfg.Authentication.Mode != AuthenticationModeInternal || cfg.Authentication.Timeout.Value() != 7*time.Second || cfg.Authentication.MaxConcurrent != 3 || cfg.Authentication.MessageStorage != "file" || cfg.Authentication.MemoryMessageLimit != 5 || cfg.AI.MaxConcurrent != 3 || cfg.AI.CompactPromptURLs || cfg.AI.MaxHTMLParseMemoryBytes != 33554432 || cfg.Filtering.RejectScore != 0.8 || cfg.Filtering.LowConfidenceScore != 0.7 || !cfg.Filtering.AddEmailHeaders || !reflect.DeepEqual(cfg.Filtering.AuthenticatedOnlySenderDomains, []string{"example.com"}) || cfg.Attachments.BlockExecutables || !cfg.Attachments.AddIPReputationStrike || cfg.Correspondents.Scope != "global" || cfg.IPReputation.MaxEntries != 42 || cfg.Persistence.DatabaseFile != "/tmp/milterguard.db" || cfg.Persistence.CleanupInterval.Value() != 2*time.Minute || !cfg.DomainRegistration.Enabled || cfg.DomainRegistration.MaxEntries != 123 || cfg.RejectionHistory.Expiry.Value() != 48*time.Hour || cfg.RejectionHistory.MaxEntries != 321 || !cfg.RejectionHistory.SaveMessages || cfg.RejectionHistory.MessageDirectory != "/tmp/rejected-mail" || cfg.RejectionHistory.MessageMaxTotalBytes != 52428800 {
 		t.Fatalf("new configuration sections not loaded: %#v", cfg)
@@ -1001,7 +1005,7 @@ func TestLoadHandlesUnavailableEmptyOrInvalidSenderDomainAllowlistFile(t *testin
 }
 
 func TestAttachmentBlockingDefaultsEnabled(t *testing.T) {
-	if !defaults().Attachments.BlockExecutables {
+	if !defaults().Attachments.BlockExecutables || !defaults().Attachments.RejectTypeMismatch {
 		t.Fatal("attachment blocking must match the enabled sample configuration")
 	}
 }

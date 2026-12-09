@@ -109,7 +109,7 @@ func TestExecutableAttachmentRejectedBeforeAI(t *testing.T) {
 
 func TestOnlyConfirmedProhibitedAttachmentsQualifyForIPStrike(t *testing.T) {
 	service := &attachmentPolicyService{
-		cfg: config.AttachmentsConfig{InvalidMIMEAction: "reject"}, slots: make(chan struct{}, 1),
+		cfg: config.AttachmentsConfig{BlockExecutables: true, InvalidMIMEAction: "reject"}, slots: make(chan struct{}, 1),
 		scanner: attachment.New(attachment.Options{BlockedExtensions: []string{"exe"}}),
 	}
 	msg := message.New(1024)
@@ -117,6 +117,37 @@ func TestOnlyConfirmedProhibitedAttachmentsQualifyForIPStrike(t *testing.T) {
 	result := service.evaluate(context.Background(), msg)
 	if !result.handled || result.proposed != actionReject || result.ipStrike {
 		t.Fatalf("invalid MIME result = %+v, want rejection without IP strike", result)
+	}
+}
+
+func TestAttachmentMismatchPolicyIndependentOfExecutableBlocking(t *testing.T) {
+	cfg := config.Config{Attachments: config.AttachmentsConfig{
+		RejectTypeMismatch: true, InspectSignatures: true, BlockedExtensions: []string{"exe"},
+		MaxAttachmentBytes: 1024, AddIPReputationStrike: true,
+	}}
+	server := NewServer(cfg, &countingAnalyzer{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	pe := make([]byte, 68)
+	copy(pe, "MZ")
+	pe[60] = 64
+	copy(pe[64:], "PE\x00\x00")
+	for _, tt := range []struct {
+		filename string
+		body     []byte
+	}{
+		{"resume.pdf", []byte("<!doctype html><html></html>")},
+		{"resume.exe", pe},
+	} {
+		msg := message.New(1024)
+		msg.AddHeader("Content-Disposition", "attachment; filename="+tt.filename)
+		msg.AddBody(tt.body)
+		result := server.sessions.attachments.evaluate(context.Background(), msg)
+		if tt.filename == "resume.pdf" {
+			if !result.handled || result.proposed != actionReject || result.ipStrike {
+				t.Fatalf("mismatch result = %+v, want rejection without IP strike", result)
+			}
+		} else if result.handled {
+			t.Fatalf("executable policy applied with blocking disabled: %+v", result)
+		}
 	}
 }
 

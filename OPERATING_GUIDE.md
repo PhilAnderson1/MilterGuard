@@ -370,6 +370,15 @@ simply renaming an executable does not conceal it. This is deliberately narrower
 than a full antivirus engine and does not identify every form of malicious
 document or exploit.
 
+`attachments.reject_type_mismatch` defaults to `true`. It rejects clear
+mismatches between recognised filename extensions and detected file types,
+including inside inspected archives. A PDF filename containing HTML is one
+example. Each supported extension has a list of compatible signatures. A
+`.docx` can contain either ZIP data or the OLE container used by encrypted
+Office documents. Unknown types continue through the existing checks. Set
+`reject_type_mismatch` to `false` to disable this check independently of
+executable blocking.
+
 ZIP, TAR, GZIP, and BZIP2 archives are inspected in memory without extracting
 files onto disk. The supplied configuration also blocks 7z and RAR attachments
 because MilterGuard cannot inspect their contents. Attachment size, archive
@@ -401,8 +410,8 @@ the proposed attachment action but still accepts the message.
 Set `attachments.add_ip_reputation_strike: true` to count a rejected,
 positively identified prohibited attachment against the sending IP. This can
 quickly block malware-infected or persistently malicious senders. It does not
-count encrypted archives, invalid MIME, inspection errors, or content that is
-merely unscannable; authenticated submissions and configured IP or reverse-DNS
+count type mismatches, encrypted archives, invalid MIME, inspection errors,
+or content that is merely unscannable; authenticated submissions and configured IP or reverse-DNS
 domain exclusions also remain protected.
 
 ## Rejection history and saved messages

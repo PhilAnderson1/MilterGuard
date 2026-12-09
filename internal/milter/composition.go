@@ -67,13 +67,18 @@ func buildRuntime(cfg config.Config, analyzer Analyzer, log *slog.Logger) runtim
 	commands := commandProcessor(cfg, correspondents, rejections, ipReputation, senderBlocklist, activityRepository, activityRepository, nil, archive, systemdns.NewResolver(), log)
 
 	var attachmentScanner *attachment.Scanner
-	if cfg.Attachments.BlockExecutables {
-		attachmentScanner = attachment.New(attachment.Options{
-			BlockedExtensions: cfg.Attachments.BlockedExtensions, InspectSignatures: cfg.Attachments.InspectSignatures,
-			InspectArchives: cfg.Attachments.InspectArchives, MaxAttachmentBytes: cfg.Attachments.MaxAttachmentBytes,
+	if cfg.Attachments.BlockExecutables || cfg.Attachments.RejectTypeMismatch {
+		options := attachment.Options{
+			RejectTypeMismatch: cfg.Attachments.RejectTypeMismatch,
+			InspectArchives:    cfg.Attachments.InspectArchives, MaxAttachmentBytes: cfg.Attachments.MaxAttachmentBytes,
 			MaxArchiveDepth: cfg.Attachments.MaxArchiveDepth, MaxArchiveFiles: cfg.Attachments.MaxArchiveFiles,
 			MaxArchiveUncompressedBytes: cfg.Attachments.MaxArchiveUncompressedBytes,
-		})
+		}
+		if cfg.Attachments.BlockExecutables {
+			options.BlockedExtensions = cfg.Attachments.BlockedExtensions
+			options.InspectSignatures = cfg.Attachments.InspectSignatures
+		}
+		attachmentScanner = attachment.New(options)
 	}
 
 	authenticationTimeout := time.Duration(0)

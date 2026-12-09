@@ -34,6 +34,7 @@ const maxMIMEDepth = 16
 type Options struct {
 	BlockedExtensions           []string
 	InspectSignatures           bool
+	RejectTypeMismatch          bool
 	InspectArchives             bool
 	MaxAttachmentBytes          int64
 	MaxArchiveDepth             int
@@ -42,8 +43,9 @@ type Options struct {
 }
 
 type Finding struct {
-	Path      string
-	Detection string
+	Path         string
+	Detection    string
+	TypeMismatch bool
 }
 
 type ScanError struct {
@@ -187,10 +189,8 @@ func (s *Scanner) scanMIME(contentType, transferEncoding, contentDisposition str
 	}
 	decoded, err := decodeTransferStrict(state.ctx, transferEncoding, data, s.options.MaxAttachmentBytes)
 	if err != nil {
-		if s.options.InspectSignatures {
-			if signature := s.prohibitedSignature(decoded); signature != "" {
-				return &Finding{Path: cleanLocation(location), Detection: signature}, nil
-			}
+		if finding := s.checkFileContent(location, filename, decoded); finding != nil {
+			return finding, nil
 		}
 		if mediaType == "message/rfc822" || strings.HasSuffix(strings.ToLower(filename), ".eml") {
 			if finding, nestedErr := s.scanRFC822(decoded, location, mimeDepth, state); finding != nil || nestedErr != nil {
@@ -220,6 +220,9 @@ func (s *Scanner) scanMIME(contentType, transferEncoding, contentDisposition str
 		return nil, nil
 	}
 	if mediaType == "message/rfc822" || strings.HasSuffix(strings.ToLower(filename), ".eml") {
+		if finding := s.checkTypeMismatch(location, filename, decoded); finding != nil {
+			return finding, nil
+		}
 		return s.scanRFC822(decoded, location, mimeDepth, state)
 	}
 	return s.scanFile(location, filename, mediaType, decoded, 0, state)
@@ -258,10 +261,8 @@ func (s *Scanner) scanFile(location, filename, mediaType string, data []byte, ar
 	if extension := s.blockedExtension(filename); extension != "" {
 		return &Finding{Path: cleanLocation(location), Detection: "blocked extension ." + extension}, nil
 	}
-	if s.options.InspectSignatures {
-		if signature := s.prohibitedSignature(data); signature != "" {
-			return &Finding{Path: cleanLocation(location), Detection: signature}, nil
-		}
+	if finding := s.checkFileContent(location, filename, data); finding != nil {
+		return finding, nil
 	}
 	if !s.options.InspectArchives {
 		return nil, nil
@@ -359,12 +360,10 @@ func (s *Scanner) scanZIP(location string, data []byte, archiveDepth int, state 
 		}
 		entryData, err := s.readArchiveEntry(entry, state)
 		_ = entry.Close()
-		if s.options.InspectSignatures {
-			if signature := s.prohibitedSignature(entryData); signature != "" {
-				return &Finding{Path: entryLocation, Detection: signature}, nil
-			}
-		}
 		if err != nil {
+			if finding := s.checkFileContent(entryLocation, file.Name, entryData); finding != nil {
+				return finding, nil
+			}
 			return nil, &ScanError{Path: entryLocation, Err: err}
 		}
 		finding, scanErr := s.scanFile(entryLocation, file.Name, "application/octet-stream", entryData, archiveDepth, state)
@@ -425,10 +424,8 @@ func (s *Scanner) scanPartialZIP(location string, data []byte, archiveDepth int,
 		}
 		entryData, readErr := s.readArchiveEntry(entryReader, state)
 		_ = entryReader.Close()
-		if s.options.InspectSignatures {
-			if signature := s.prohibitedSignature(entryData); signature != "" {
-				return &Finding{Path: entryLocation, Detection: signature}, nil
-			}
+		if finding := s.checkFileContent(entryLocation, name, entryData); finding != nil {
+			return finding, nil
 		}
 		if s.options.InspectArchives && archiveFormat(name, "application/octet-stream", entryData) != "" {
 			if finding, _ := s.scanFile(entryLocation, name, "application/octet-stream", entryData, archiveDepth, state); finding != nil {
@@ -473,12 +470,10 @@ func (s *Scanner) scanTAR(location string, reader io.Reader, archiveDepth int, s
 			return &Finding{Path: entryLocation, Detection: "blocked extension ." + extension}, nil
 		}
 		entryData, err := s.readArchiveEntry(tarReader, state)
-		if s.options.InspectSignatures {
-			if signature := s.prohibitedSignature(entryData); signature != "" {
-				return &Finding{Path: entryLocation, Detection: signature}, nil
-			}
-		}
 		if err != nil {
+			if finding := s.checkFileContent(entryLocation, header.Name, entryData); finding != nil {
+				return finding, nil
+			}
 			return nil, &ScanError{Path: entryLocation, Err: err}
 		}
 		finding, scanErr := s.scanFile(entryLocation, header.Name, "application/octet-stream", entryData, archiveDepth, state)
@@ -797,6 +792,24 @@ func archiveFormat(filename, mediaType string, data []byte) string {
 	default:
 		return ""
 	}
+}
+
+func (s *Scanner) checkFileContent(location, filename string, data []byte) *Finding {
+	if s.options.InspectSignatures {
+		if signature := s.prohibitedSignature(data); signature != "" {
+			return &Finding{Path: cleanLocation(location), Detection: signature}
+		}
+	}
+	return s.checkTypeMismatch(location, filename, data)
+}
+
+func (s *Scanner) checkTypeMismatch(location, filename string, data []byte) *Finding {
+	if s.options.RejectTypeMismatch {
+		if reason := typeMismatch(filename, data); reason != "" {
+			return &Finding{Path: cleanLocation(location), Detection: reason, TypeMismatch: true}
+		}
+	}
+	return nil
 }
 
 func (s *Scanner) prohibitedSignature(data []byte) string {
