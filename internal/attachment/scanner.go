@@ -34,7 +34,8 @@ const maxMIMEDepth = 16
 type Options struct {
 	BlockedExtensions           []string
 	InspectSignatures           bool
-	DetectExcelExecutables      bool
+	DetectOfficeVBA      bool
+	RejectOLEObjects            bool
 	RejectTypeMismatch          bool
 	InspectArchives             bool
 	MaxAttachmentBytes          int64
@@ -198,7 +199,8 @@ func (s *Scanner) scanMIME(contentType, transferEncoding, contentDisposition str
 				return finding, nestedErr
 			}
 		}
-		if s.options.InspectArchives && archiveFormat(filename, mediaType, decoded) != "" {
+		if s.options.InspectArchives && archiveFormat(filename, mediaType, decoded) != "" ||
+			s.options.RejectOLEObjects && (hasRTFHeader(decoded) || s.officeZIPCandidate(filename, decoded)) {
 			if finding, _ := s.scanFile(location, filename, mediaType, decoded, 0, state); finding != nil {
 				return finding, nil
 			}
@@ -265,21 +267,24 @@ func (s *Scanner) scanFile(location, filename, mediaType string, data []byte, ar
 	if finding := s.checkFileContent(location, filename, data); finding != nil {
 		return finding, nil
 	}
-	if s.options.DetectExcelExecutables && bytes.HasPrefix(data, []byte(oleSignature)) {
-		return inspectExcelOLE(location, filename, data, state)
+	if s.options.RejectOLEObjects && hasRTFHeader(data) {
+		return inspectRTFOLE(location, bytes.NewReader(data), state.ctx)
 	}
-	if s.options.DetectExcelExecutables && strings.EqualFold(path.Ext(filename), ".xls") &&
+	if s.options.DetectOfficeVBA && bytes.HasPrefix(data, []byte(oleSignature)) {
+		return inspectOfficeVBAOLE(location, filename, data, state)
+	}
+	if s.options.DetectOfficeVBA && legacyOfficeName(filename) &&
 		!hasPrefix(data, []byte("PK\x03\x04")) {
-		return nil, &ScanError{Path: cleanLocation(location), Err: errors.New("unsupported legacy Excel workbook structure")}
+		return nil, &ScanError{Path: cleanLocation(location), Err: errors.New("unsupported legacy Office document structure")}
 	}
 	if !s.options.InspectArchives {
-		if s.options.DetectExcelExecutables && (excelZIPName(filename) || hasPrefix(data, []byte("PK\x03\x04"))) {
+		if s.officeZIPCandidate(filename, data) {
 			return s.scanZIPFile(location, filename, data, archiveDepth, state, false)
 		}
 		return nil, nil
 	}
 	format := archiveFormat(filename, mediaType, data)
-	if format == "" && s.options.DetectExcelExecutables && excelZIPName(filename) {
+	if format == "" && s.officeZIPCandidate(filename, data) {
 		format = "zip"
 	}
 	if format == "" {
@@ -350,18 +355,23 @@ func (s *Scanner) scanZIPFile(location, filename string, data []byte, archiveDep
 		if cancelled := state.check(location); cancelled != nil {
 			return nil, cancelled
 		}
-		if !traverse && !excelZIPName(filename) {
+		if !traverse && !s.namedOfficeZIP(filename) {
 			return nil, nil
 		}
-		if traverse {
+		if traverse || s.options.RejectOLEObjects {
 			if finding, partialErr := s.scanPartialZIP(location, data, archiveDepth, state); finding != nil || partialErr != nil {
 				return finding, partialErr
 			}
 		}
 		return nil, &ScanError{Path: cleanLocation(location), Err: fmt.Errorf("invalid ZIP archive: %w", err)}
 	}
-	if s.options.DetectExcelExecutables {
-		if finding, err := s.inspectExcelZIP(location, filename, reader, state); finding != nil || err != nil {
+	if s.options.DetectOfficeVBA {
+		if finding, err := s.inspectOfficeVBAZIP(location, filename, reader, state); finding != nil || err != nil {
+			return finding, err
+		}
+	}
+	if s.options.RejectOLEObjects {
+		if finding, err := s.inspectOfficeOLE(location, filename, reader, state); finding != nil || err != nil {
 			return finding, err
 		}
 	}
@@ -414,6 +424,7 @@ func (s *Scanner) scanPartialZIP(location string, data []byte, archiveDepth int,
 		return nil, nil
 	}
 	offset := 0
+	office := false
 	for offset+localHeaderBytes <= len(data) && binary.LittleEndian.Uint32(data[offset:offset+4]) == 0x04034b50 {
 		if err := state.check(location); err != nil {
 			return nil, err
@@ -430,6 +441,36 @@ func (s *Scanner) scanPartialZIP(location string, data []byte, archiveDepth int,
 		}
 		name := string(data[offset+localHeaderBytes : offset+localHeaderBytes+nameLength])
 		entryLocation := joinLocation(location, name)
+		if s.options.RejectOLEObjects {
+			if strings.HasSuffix(name, "/") && flags&9 == 0 && compressedSize == 0 && uncompressedSize == 0 {
+				if err := s.beginArchiveFile(0, state); err != nil {
+					return nil, &ScanError{Path: entryLocation, Err: err}
+				}
+				offset = dataStart
+				continue
+			}
+			office = office || isOfficeMainPart(strings.ToLower(name))
+			if office && flags&1 == 0 && strings.EqualFold(path.Ext(name), ".rtf") {
+				end := len(data)
+				if compressedSize > 0 && compressedSize <= uint64(end-dataStart) {
+					end = dataStart + int(compressedSize)
+				}
+				var stream io.ReadCloser
+				switch method {
+				case zip.Store:
+					stream = io.NopCloser(bytes.NewReader(data[dataStart:end]))
+				case zip.Deflate:
+					stream = flate.NewReader(bytes.NewReader(data[dataStart:end]))
+				}
+				if stream != nil {
+					finding, err := s.scanRTFStream(entryLocation, stream, state)
+					_ = stream.Close()
+					if finding != nil || err != nil {
+						return finding, err
+					}
+				}
+			}
+		}
 		if flags&1 != 0 {
 			return nil, &ScanError{Path: entryLocation, Encrypted: true, Err: errors.New("encrypted archive entry cannot be inspected")}
 		}
@@ -728,7 +769,10 @@ func explicitAttachment(contentDisposition string) bool {
 }
 
 func (s *Scanner) disguisedBinaryContent(data []byte) bool {
-	if s.options.DetectExcelExecutables && (hasPrefix(data, []byte(oleSignature)) || hasPrefix(data, []byte("PK\x03\x04"))) {
+	if s.options.RejectOLEObjects && (hasRTFHeader(data) || hasPrefix(data, []byte("PK\x03\x04"))) {
+		return true
+	}
+	if s.options.DetectOfficeVBA && (hasPrefix(data, []byte(oleSignature)) || hasPrefix(data, []byte("PK\x03\x04"))) {
 		return true
 	}
 	if s.options.InspectSignatures && (binaryExecutableSignature(data) != "" || s.configuredFormatSignature(data) != "") {

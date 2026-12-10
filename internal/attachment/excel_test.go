@@ -28,6 +28,14 @@ func excelTestZIP(t *testing.T, parts map[string]string) []byte {
 }
 
 func excelTestOLE(workbook, project bool) []byte {
+	name := "UnrelatedStream"
+	if workbook {
+		name = "Workbook"
+	}
+	return testOfficeOLE(name, "_VBA_PROJECT_CUR", project)
+}
+
+func testOfficeOLE(name, projectStorage string, project bool) []byte {
 	data := make([]byte, 2048)
 	u16, u32 := binary.LittleEndian.PutUint16, binary.LittleEndian.PutUint32
 	copy(data, oleSignature)
@@ -56,15 +64,11 @@ func excelTestOLE(workbook, project bool) []byte {
 		u32(b[72:], right)
 		u32(b[76:], child)
 	}
-	name := "WordDocument"
-	if workbook {
-		name = "Workbook"
-	}
 	entry(0, "Root Entry", 5, oleFree, 1)
 	entry(1, name, 2, oleFree, oleFree)
 	if project {
 		entry(1, name, 2, 2, oleFree)
-		entry(2, "_VBA_PROJECT_CUR", 1, oleFree, 3)
+		entry(2, projectStorage, 1, oleFree, 3)
 		entry(3, "VBA", 1, oleFree, 4)
 		entry(4, "dir", 2, 5, oleFree)
 		entry(5, "_VBA_PROJECT", 2, oleFree, oleFree)
@@ -88,7 +92,7 @@ func TestExcelVBAInspection(t *testing.T) {
 	}{
 		{name: "legacy blank VBA", data: legacy, detection: true},
 		{name: "clean legacy", data: excelTestOLE(true, false)},
-		{name: "Word VBA", data: excelTestOLE(false, true)},
+		{name: "unrelated OLE VBA streams", data: excelTestOLE(false, true)},
 		{name: "binary workbook", data: modern, detection: true},
 		{name: "linked VBA part", data: linked, detection: true},
 		{name: "clean modern", data: excelTestZIP(t, map[string]string{"xl/workbook.xml": ""})},
@@ -100,7 +104,7 @@ func TestExcelVBAInspection(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := testScanner()
-			s.options.DetectExcelExecutables = !tc.disabled
+			s.options.DetectOfficeVBA = !tc.disabled
 			s.options.InspectArchives = tc.archives
 			finding, err := s.Scan("application/octet-stream", "", `attachment; filename="renamed.dat"`, tc.data)
 			var scanErr *ScanError

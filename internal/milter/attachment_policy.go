@@ -50,7 +50,7 @@ func (s *attachmentPolicyService) evaluate(ctx context.Context, msg *message.Mes
 		return attachmentPolicyResult{}
 	}
 	if msg.MIMEHeadersTruncated {
-		if !s.cfg.BlockExecutables && !s.cfg.DetectExcelExecutables {
+		if !s.cfg.BlockExecutables && !s.cfg.DetectOfficeVBA && !s.cfg.RejectOLEObjects {
 			return attachmentPolicyResult{}
 		}
 		return attachmentPolicyResult{
@@ -75,7 +75,7 @@ func (s *attachmentPolicyService) evaluate(ctx context.Context, msg *message.Mes
 	if finding != nil {
 		return attachmentPolicyResult{handled: true, ipStrike: !finding.TypeMismatch, proposed: actionReject, path: finding.Path, detection: finding.Detection}
 	}
-	if !s.cfg.BlockExecutables && !s.cfg.DetectExcelExecutables {
+	if !s.cfg.BlockExecutables && !s.cfg.DetectOfficeVBA && !s.cfg.RejectOLEObjects {
 		return attachmentPolicyResult{}
 	}
 	if scanErr == nil && msg.BodyTruncated {

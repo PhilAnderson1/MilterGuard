@@ -13,17 +13,26 @@ const (
 	oleEnd       = 0xfffffffe
 )
 
-var errExcelOLE = errors.New("invalid Excel compound-file structure")
+var errExcelOLE = errors.New("invalid Office compound-file structure")
 
 type oleEntry struct {
 	name               string
 	kind               byte
 	left, right, child uint32
+	start              uint32
+	size               uint64
+}
+
+type oleAllocation struct {
+	data       []byte
+	sectorSize int
+	fat        []uint32
+	check      func() error
 }
 
 // readOLEDirectory reads only the CFB directory and its allocation tables.
 // It visits each physical sector at most once and never loads stream data.
-func readOLEDirectory(data []byte, check func() error) ([]oleEntry, error) {
+func readOLEDirectory(data []byte, check func() error, allocation *oleAllocation) ([]oleEntry, error) {
 	u16, u32 := binary.LittleEndian.Uint16, binary.LittleEndian.Uint32
 	if len(data) < 512 || u16(data[28:]) != 0xfffe || u16(data[32:]) != 6 {
 		return nil, errExcelOLE
@@ -101,7 +110,7 @@ func readOLEDirectory(data []byte, check func() error) ([]oleEntry, error) {
 			return nil, err
 		}
 		if len(entries)+len(block)/128 > 16384 {
-			return nil, errors.New("Excel compound-file directory exceeds entry limit")
+			return nil, errors.New("Office compound-file directory exceeds entry limit")
 		}
 		for i := 0; i < len(block); i += 128 {
 			entry := block[i : i+128]
@@ -118,30 +127,40 @@ func readOLEDirectory(data []byte, check func() error) ([]oleEntry, error) {
 			for j := 0; j < length/2-1; j++ {
 				chars[j] = u16(entry[j*2:])
 			}
+			streamSize := uint64(u32(entry[120:]))
+			if version == 4 {
+				streamSize = binary.LittleEndian.Uint64(entry[120:])
+			}
 			entries = append(entries, oleEntry{strings.ToLower(string(utf16.Decode(chars[:length/2-1]))), kind,
-				u32(entry[68:]), u32(entry[72:]), u32(entry[76:])})
+				u32(entry[68:]), u32(entry[72:]), u32(entry[76:]), u32(entry[116:]), streamSize})
 		}
 	}
 	if len(entries) == 0 || entries[0].kind != 5 {
 		return nil, errExcelOLE
 	}
+	*allocation = oleAllocation{data: data, sectorSize: size, fat: fat, check: check}
 	return entries, nil
 }
 
-func inspectExcelOLE(location, filename string, data []byte, state *scanState) (*Finding, error) {
-	entries, err := readOLEDirectory(data, func() error { return state.check(location) })
+func inspectOfficeVBAOLE(location, filename string, data []byte, state *scanState) (*Finding, error) {
+	var allocation oleAllocation
+	entries, err := readOLEDirectory(data, func() error { return state.check(location) }, &allocation)
 	if err != nil {
 		return nil, &ScanError{Path: location, Err: err}
 	}
 	// Sibling trees are scoped to one storage. Only follow the root and VBA
 	// project storages, leaving arbitrary embedded objects alone.
 	type node struct {
-		id    uint32
-		scope string
+		id      uint32
+		scope   string
+		storage uint32
 	}
-	pending := []node{{entries[0].child, ""}}
+	pending := []node{{id: entries[0].child}}
 	seen := make([]bool, len(entries))
-	var workbook, encryptionInfo, encryptedPackage, projectDir, projectData bool
+	var workbook, word, encryptionInfo, encryptedPackage bool
+	var ppt, currentUser oleEntry
+	type project struct{ dir, data bool }
+	projects := make(map[uint32]project)
 	for len(pending) > 0 {
 		if err := state.check(location); err != nil {
 			return nil, err
@@ -159,34 +178,65 @@ func inspectExcelOLE(location, filename string, data []byte, state *scanState) (
 		if e.kind != 1 && e.kind != 2 {
 			return nil, &ScanError{Path: location, Err: errExcelOLE}
 		}
-		pending = append(pending, node{e.left, n.scope}, node{e.right, n.scope})
+		pending = append(pending, node{e.left, n.scope, n.storage}, node{e.right, n.scope, n.storage})
 		switch n.scope {
 		case "":
 			if e.kind == 2 {
 				workbook = workbook || e.name == "workbook" || e.name == "book"
+				word = word || e.name == "worddocument"
+				if e.name == "powerpoint document" {
+					ppt = e
+				}
+				if e.name == "current user" {
+					currentUser = e
+				}
 				encryptionInfo = encryptionInfo || e.name == "encryptioninfo"
 				encryptedPackage = encryptedPackage || e.name == "encryptedpackage"
-			} else if e.name == "_vba_project_cur" || e.name == "vba" {
-				pending = append(pending, node{e.child, e.name})
+			} else if e.name == "_vba_project_cur" || e.name == "macros" || e.name == "vba" {
+				pending = append(pending, node{e.child, e.name, n.id})
 			}
-		case "_vba_project_cur":
+		case "_vba_project_cur", "macros":
 			if e.kind == 1 && e.name == "vba" {
-				pending = append(pending, node{e.child, "vba"})
+				pending = append(pending, node{e.child, "vba", n.id})
 			}
 		case "vba":
 			if e.kind == 2 {
-				projectDir = projectDir || e.name == "dir"
-				projectData = projectData || e.name == "_vba_project"
+				p := projects[n.storage]
+				p.dir = p.dir || e.name == "dir"
+				p.data = p.data || e.name == "_vba_project"
+				projects[n.storage] = p
 			}
 		}
 	}
 	if encryptionInfo && encryptedPackage {
 		return nil, &ScanError{Path: location, Encrypted: true, Err: errors.New("encrypted Office package cannot be inspected")}
 	}
-	if workbook && projectDir && projectData {
-		return &Finding{Path: location, Detection: "Excel VBA project"}, nil
+	if word || workbook {
+		application := "Word"
+		if workbook {
+			application = "Excel"
+		}
+		for _, p := range projects {
+			if p.dir && p.data {
+				return &Finding{Path: location, Detection: application + " VBA project"}, nil
+			}
+		}
+		for _, p := range projects {
+			if p.dir || p.data {
+				return nil, &ScanError{Path: location, Err: errExcelOLE}
+			}
+		}
 	}
-	if workbook && (projectDir || projectData) || !workbook && (excelZIPName(filename) || strings.HasSuffix(strings.ToLower(filename), ".xls")) {
+	if ppt.kind != 0 {
+		found, encrypted, err := inspectLegacyPowerPoint(&allocation, entries[0], ppt, currentUser)
+		if err != nil {
+			return nil, &ScanError{Path: location, Encrypted: encrypted, Err: err}
+		}
+		if found {
+			return &Finding{Path: location, Detection: "PowerPoint VBA project"}, nil
+		}
+	}
+	if !workbook && !word && ppt.kind == 0 && (officeZIPName(filename) || legacyOfficeName(filename)) {
 		return nil, &ScanError{Path: location, Err: errExcelOLE}
 	}
 	return nil, nil

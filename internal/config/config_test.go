@@ -1041,14 +1041,14 @@ func TestLoadBlockedExtensionsOnlyFromConfiguration(t *testing.T) {
 	}
 }
 
-func TestExcelDetectionConfig(t *testing.T) {
+func TestOfficeVBADetectionConfig(t *testing.T) {
 	for _, tc := range []struct {
 		setting string
 		want    bool
 	}{
 		{setting: "", want: true},
-		{setting: "  detect_excel_executables: false\n", want: false},
-		{setting: "  detect_excel_executables: true\n", want: true},
+		{setting: "  detect_office_vba: false\n", want: false},
+		{setting: "  detect_office_vba: true\n", want: true},
 	} {
 		file := filepath.Join(t.TempDir(), "milterguard.yaml")
 		source := "ai:\n  api_key: test-key\n  model: test-model\nfiltering:\n  sender_domain_allowlist: ''\nattachments:\n  block_executables: false\n  reject_type_mismatch: false\n" + tc.setting
@@ -1059,7 +1059,7 @@ func TestExcelDetectionConfig(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if cfg.Attachments.DetectExcelExecutables != tc.want || cfg.Attachments.BlockExecutables || cfg.Attachments.RejectTypeMismatch {
+		if cfg.Attachments.DetectOfficeVBA != tc.want || cfg.Attachments.BlockExecutables || cfg.Attachments.RejectTypeMismatch {
 			t.Fatalf("unexpected attachment configuration for %q: %+v", tc.setting, cfg.Attachments)
 		}
 	}

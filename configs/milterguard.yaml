@@ -248,8 +248,11 @@ attachments:
   # Block executable attachments before AI analysis.
   block_executables: true
 
-  # Reject Excel workbooks that contain a VBA project. Set false to disable.
-  detect_excel_executables: true
+  # Reject Word, Excel, and PowerPoint files with VBA. Set false to disable.
+  detect_office_vba: true
+
+  # Reject OLE objects in Open XML Office documents and RTF files.
+  reject_ole_objects: false
 
   # Reject clear mismatches between an attachment's filename and file type.
   # Applies independently of block_executables, including inside inspected archives.

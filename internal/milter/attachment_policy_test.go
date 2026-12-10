@@ -124,9 +124,9 @@ func TestExcelOnlyPolicyRejectsBeforeAI(t *testing.T) {
 	server, conn, done := testServer(t, analyzer)
 	defer func() { _ = conn.Close(); <-done }()
 	service := server.sessions.attachments
-	service.cfg = config.AttachmentsConfig{DetectExcelExecutables: true, RejectMessage: "Excel VBA blocked"}
+	service.cfg = config.AttachmentsConfig{DetectOfficeVBA: true, RejectMessage: "Excel VBA blocked"}
 	service.scanner = attachment.New(attachment.Options{
-		DetectExcelExecutables: true, MaxAttachmentBytes: 1 << 20,
+		DetectOfficeVBA: true, MaxAttachmentBytes: 1 << 20,
 		MaxArchiveFiles: 10, MaxArchiveUncompressedBytes: 2 << 20,
 	})
 	negotiate(t, conn)

@@ -378,17 +378,29 @@ checks tied to those entries. General executable signature checks still follow
 enabled. If you previously relied on the built-in extension list, copy the
 recommended list into your configuration to retain extension-based blocking.
 
-By default, MilterGuard rejects Excel workbooks containing a VBA project,
-including legacy `.xls` and ZIP-based workbooks. Set
-`attachments.detect_excel_executables: false` to disable this check
-independently of extension blocking and file signature checks. It looks at
-the workbook structure, including when an
-attachment is renamed or the VBA project has no readable source. Direct
-workbooks are checked independently of `inspect_archives`, which still
-controls traversal of outer archives. This check covers VBA projects. Excel
+By default, MilterGuard rejects Word, Excel, and PowerPoint files containing
+VBA, including legacy `.doc`, `.xls`, and `.ppt` and ZIP-based Office files.
+Set `attachments.detect_office_vba: false` to disable this check independently
+of extension blocking and file signature checks. When upgrading from a build
+that used `detect_excel_executables`, replace that key with `detect_office_vba`
+when installing the new binary. The configuration loader rejects unknown keys.
+The scanner checks the document structure even if the attachment is renamed
+or the VBA project has no readable source. Direct Office attachments are
+checked independently of `inspect_archives`, which still controls traversal
+of outer archives. Legacy PowerPoint checks VBA metadata across saved edits,
+which can flag VBA retained in a previous edit. Excel
 4.0/XLM macros and arbitrary embedded objects require separate inspection.
 Incomplete inspection follows `attachments.unscannable_action`. Recognized
 encrypted Office packages follow `attachments.encrypted_archive_action`.
+
+Set `attachments.reject_ole_objects: true` to reject OLE objects declared
+in Open XML Office packages and RTF attachments. This optional rule defaults
+to `false` and operates independently of executable blocking. It checks
+package relationships and RTF object groups, including RTF contained in Word
+packages. It can reject legitimate embedded objects, such as spreadsheets in
+Word documents. Plain RTF imports are allowed by this rule. Legacy binary
+Office documents such as `.doc` are outside its scope. Inspection limits and
+the configured incomplete-inspection action still apply.
 
 `attachments.reject_type_mismatch` defaults to `true`. It rejects clear
 mismatches between recognised filename extensions and detected file types,

@@ -106,7 +106,8 @@ type EmailCommandsConfig struct {
 
 type AttachmentsConfig struct {
 	BlockExecutables            bool     `yaml:"block_executables"`
-	DetectExcelExecutables      bool     `yaml:"detect_excel_executables"`
+	DetectOfficeVBA             bool     `yaml:"detect_office_vba"`
+	RejectOLEObjects            bool     `yaml:"reject_ole_objects"`
 	RejectTypeMismatch          bool     `yaml:"reject_type_mismatch"`
 	AddIPReputationStrike       bool     `yaml:"add_ip_reputation_strike"`
 	BlockedExtensions           []string `yaml:"blocked_extensions"`
@@ -121,6 +122,7 @@ type AttachmentsConfig struct {
 	InvalidMIMEAction           string   `yaml:"invalid_mime_action"`
 	RejectMessage               string   `yaml:"reject_message"`
 }
+
 type MilterConfig struct {
 	Socket               string   `yaml:"socket"`
 	Timeout              Duration `yaml:"timeout"`
@@ -381,7 +383,7 @@ func defaults() Config {
 			RejectMessage: "Message rejected by recipient sender blocklist",
 		},
 		Attachments: AttachmentsConfig{
-			BlockExecutables: true, DetectExcelExecutables: true, RejectTypeMismatch: true, AddIPReputationStrike: false,
+			BlockExecutables: true, DetectOfficeVBA: true, RejectTypeMismatch: true, AddIPReputationStrike: false,
 			InspectSignatures: true, InspectArchives: true, MaxAttachmentBytes: 10 << 20,
 			MaxArchiveDepth: 2, MaxArchiveFiles: 100, MaxArchiveUncompressedBytes: 50 << 20,
 			EncryptedArchiveAction: "reject", UnscannableAction: "reject", InvalidMIMEAction: "reject",
