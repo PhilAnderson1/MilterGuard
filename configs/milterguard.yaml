@@ -248,6 +248,9 @@ attachments:
   # Block executable attachments before AI analysis.
   block_executables: true
 
+  # Reject Excel workbooks that contain a VBA project. Set false to disable.
+  detect_excel_executables: true
+
   # Reject clear mismatches between an attachment's filename and file type.
   # Applies independently of block_executables, including inside inspected archives.
   reject_type_mismatch: true
@@ -303,8 +306,12 @@ attachments:
     - "msix"
     - "msixbundle"
     - "apk"
-    # Macro-enabled Excel add-ins.
+    # Excel add-ins and macro-enabled workbooks and templates.
     - "xlam"
+    - "xla"
+    - "xll"
+    - "xlsm"
+    - "xltm"
     # Containers and disk images that MilterGuard cannot fully inspect.
     - "cab"
     - "img"

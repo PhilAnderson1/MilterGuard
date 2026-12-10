@@ -67,10 +67,10 @@ func buildRuntime(cfg config.Config, analyzer Analyzer, log *slog.Logger) runtim
 	commands := commandProcessor(cfg, correspondents, rejections, ipReputation, senderBlocklist, activityRepository, activityRepository, nil, archive, systemdns.NewResolver(), log)
 
 	var attachmentScanner *attachment.Scanner
-	if cfg.Attachments.BlockExecutables || cfg.Attachments.RejectTypeMismatch {
+	if cfg.Attachments.BlockExecutables || cfg.Attachments.RejectTypeMismatch || cfg.Attachments.DetectExcelExecutables {
 		options := attachment.Options{
-			RejectTypeMismatch: cfg.Attachments.RejectTypeMismatch,
-			InspectArchives:    cfg.Attachments.InspectArchives, MaxAttachmentBytes: cfg.Attachments.MaxAttachmentBytes,
+			RejectTypeMismatch: cfg.Attachments.RejectTypeMismatch, DetectExcelExecutables: cfg.Attachments.DetectExcelExecutables,
+			InspectArchives: cfg.Attachments.InspectArchives, MaxAttachmentBytes: cfg.Attachments.MaxAttachmentBytes,
 			MaxArchiveDepth: cfg.Attachments.MaxArchiveDepth, MaxArchiveFiles: cfg.Attachments.MaxArchiveFiles,
 			MaxArchiveUncompressedBytes: cfg.Attachments.MaxArchiveUncompressedBytes,
 		}

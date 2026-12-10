@@ -34,6 +34,7 @@ const maxMIMEDepth = 16
 type Options struct {
 	BlockedExtensions           []string
 	InspectSignatures           bool
+	DetectExcelExecutables      bool
 	RejectTypeMismatch          bool
 	InspectArchives             bool
 	MaxAttachmentBytes          int64
@@ -264,10 +265,23 @@ func (s *Scanner) scanFile(location, filename, mediaType string, data []byte, ar
 	if finding := s.checkFileContent(location, filename, data); finding != nil {
 		return finding, nil
 	}
+	if s.options.DetectExcelExecutables && bytes.HasPrefix(data, []byte(oleSignature)) {
+		return inspectExcelOLE(location, filename, data, state)
+	}
+	if s.options.DetectExcelExecutables && strings.EqualFold(path.Ext(filename), ".xls") &&
+		!hasPrefix(data, []byte("PK\x03\x04")) {
+		return nil, &ScanError{Path: cleanLocation(location), Err: errors.New("unsupported legacy Excel workbook structure")}
+	}
 	if !s.options.InspectArchives {
+		if s.options.DetectExcelExecutables && (excelZIPName(filename) || hasPrefix(data, []byte("PK\x03\x04"))) {
+			return s.scanZIPFile(location, filename, data, archiveDepth, state, false)
+		}
 		return nil, nil
 	}
 	format := archiveFormat(filename, mediaType, data)
+	if format == "" && s.options.DetectExcelExecutables && excelZIPName(filename) {
+		format = "zip"
+	}
 	if format == "" {
 		return nil, nil
 	}
@@ -317,6 +331,10 @@ func (s *Scanner) scanFile(location, filename, mediaType string, data []byte, ar
 }
 
 func (s *Scanner) scanZIP(location string, data []byte, archiveDepth int, state *scanState) (*Finding, error) {
+	return s.scanZIPFile(location, location, data, archiveDepth, state, true)
+}
+
+func (s *Scanner) scanZIPFile(location, filename string, data []byte, archiveDepth int, state *scanState, traverse bool) (*Finding, error) {
 	if err := state.check(location); err != nil {
 		return nil, err
 	}
@@ -332,10 +350,23 @@ func (s *Scanner) scanZIP(location string, data []byte, archiveDepth int, state 
 		if cancelled := state.check(location); cancelled != nil {
 			return nil, cancelled
 		}
-		if finding, partialErr := s.scanPartialZIP(location, data, archiveDepth, state); finding != nil || partialErr != nil {
-			return finding, partialErr
+		if !traverse && !excelZIPName(filename) {
+			return nil, nil
+		}
+		if traverse {
+			if finding, partialErr := s.scanPartialZIP(location, data, archiveDepth, state); finding != nil || partialErr != nil {
+				return finding, partialErr
+			}
 		}
 		return nil, &ScanError{Path: cleanLocation(location), Err: fmt.Errorf("invalid ZIP archive: %w", err)}
+	}
+	if s.options.DetectExcelExecutables {
+		if finding, err := s.inspectExcelZIP(location, filename, reader, state); finding != nil || err != nil {
+			return finding, err
+		}
+	}
+	if !traverse {
+		return nil, nil
 	}
 	for _, file := range reader.File {
 		if err := state.check(location); err != nil {
@@ -697,6 +728,9 @@ func explicitAttachment(contentDisposition string) bool {
 }
 
 func (s *Scanner) disguisedBinaryContent(data []byte) bool {
+	if s.options.DetectExcelExecutables && (hasPrefix(data, []byte(oleSignature)) || hasPrefix(data, []byte("PK\x03\x04"))) {
+		return true
+	}
 	if s.options.InspectSignatures && (binaryExecutableSignature(data) != "" || s.configuredFormatSignature(data) != "") {
 		return true
 	}

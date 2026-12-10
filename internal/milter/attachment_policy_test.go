@@ -1,6 +1,8 @@
 package milter
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
@@ -104,6 +106,45 @@ func TestExecutableAttachmentRejectedBeforeAI(t *testing.T) {
 	}
 	if got := ipRecords.rejections.Load(); got != 1 {
 		t.Fatalf("IP reputation strikes = %d, want 1", got)
+	}
+}
+
+func TestExcelOnlyPolicyRejectsBeforeAI(t *testing.T) {
+	var workbook bytes.Buffer
+	zw := zip.NewWriter(&workbook)
+	for _, part := range []string{"xl/workbook.xml", "xl/vbaProject.bin"} {
+		if _, err := zw.Create(part); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	analyzer := &countingAnalyzer{decision: ai.Decision{Classification: "legitimate", Score: 1}}
+	server, conn, done := testServer(t, analyzer)
+	defer func() { _ = conn.Close(); <-done }()
+	service := server.sessions.attachments
+	service.cfg = config.AttachmentsConfig{DetectExcelExecutables: true, RejectMessage: "Excel VBA blocked"}
+	service.scanner = attachment.New(attachment.Options{
+		DetectExcelExecutables: true, MaxAttachmentBytes: 1 << 20,
+		MaxArchiveFiles: 10, MaxArchiveUncompressedBytes: 2 << 20,
+	})
+	negotiate(t, conn)
+	sendContinueFrames(t, conn,
+		connectFrame('4', "192.0.2.10"),
+		[]byte{commandMail},
+		headerFrame("Content-Type", "application/octet-stream"),
+		headerFrame("Content-Disposition", `attachment; filename="workbook.dat"`),
+		[]byte{commandEndHeaders},
+		append([]byte{commandBody}, workbook.Bytes()...),
+	)
+	if err := writeFrame(conn, []byte{commandEndBody}); err != nil {
+		t.Fatal(err)
+	}
+	expectAttachmentProgress(t, conn)
+	expectFrame(t, conn, "y550 5.7.1 Excel VBA blocked\x00")
+	if got := analyzer.calls.Load(); got != 0 {
+		t.Fatalf("AI analysis calls = %d, want 0", got)
 	}
 }
 

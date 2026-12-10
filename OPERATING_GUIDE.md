@@ -378,6 +378,18 @@ checks tied to those entries. General executable signature checks still follow
 enabled. If you previously relied on the built-in extension list, copy the
 recommended list into your configuration to retain extension-based blocking.
 
+By default, MilterGuard rejects Excel workbooks containing a VBA project,
+including legacy `.xls` and ZIP-based workbooks. Set
+`attachments.detect_excel_executables: false` to disable this check
+independently of extension blocking and file signature checks. It looks at
+the workbook structure, including when an
+attachment is renamed or the VBA project has no readable source. Direct
+workbooks are checked independently of `inspect_archives`, which still
+controls traversal of outer archives. This check covers VBA projects. Excel
+4.0/XLM macros and arbitrary embedded objects require separate inspection.
+Incomplete inspection follows `attachments.unscannable_action`. Recognized
+encrypted Office packages follow `attachments.encrypted_archive_action`.
+
 `attachments.reject_type_mismatch` defaults to `true`. It rejects clear
 mismatches between recognised filename extensions and detected file types,
 including inside inspected archives. A PDF filename containing HTML is one

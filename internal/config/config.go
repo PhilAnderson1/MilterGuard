@@ -106,6 +106,7 @@ type EmailCommandsConfig struct {
 
 type AttachmentsConfig struct {
 	BlockExecutables            bool     `yaml:"block_executables"`
+	DetectExcelExecutables      bool     `yaml:"detect_excel_executables"`
 	RejectTypeMismatch          bool     `yaml:"reject_type_mismatch"`
 	AddIPReputationStrike       bool     `yaml:"add_ip_reputation_strike"`
 	BlockedExtensions           []string `yaml:"blocked_extensions"`
@@ -380,7 +381,7 @@ func defaults() Config {
 			RejectMessage: "Message rejected by recipient sender blocklist",
 		},
 		Attachments: AttachmentsConfig{
-			BlockExecutables: true, RejectTypeMismatch: true, AddIPReputationStrike: false,
+			BlockExecutables: true, DetectExcelExecutables: true, RejectTypeMismatch: true, AddIPReputationStrike: false,
 			InspectSignatures: true, InspectArchives: true, MaxAttachmentBytes: 10 << 20,
 			MaxArchiveDepth: 2, MaxArchiveFiles: 100, MaxArchiveUncompressedBytes: 50 << 20,
 			EncryptedArchiveAction: "reject", UnscannableAction: "reject", InvalidMIMEAction: "reject",
