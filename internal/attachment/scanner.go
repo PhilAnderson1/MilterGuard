@@ -34,7 +34,7 @@ const maxMIMEDepth = 16
 type Options struct {
 	BlockedExtensions           []string
 	InspectSignatures           bool
-	DetectOfficeVBA      bool
+	DetectOfficeVBA             bool
 	RejectOLEObjects            bool
 	RejectTypeMismatch          bool
 	InspectArchives             bool
