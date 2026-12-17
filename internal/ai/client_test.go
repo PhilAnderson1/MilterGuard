@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -380,11 +381,30 @@ func TestAnalyzeRetriesConnectionFailure(t *testing.T) {
 	}
 }
 
+func TestAnalyzeIgnoresNumericReasonsWithoutRetry(t *testing.T) {
+	var attempts atomic.Int32
+	client := retryTestClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		attempts.Add(1)
+		return decisionResponse(`{"classification":"unwanted","score":0.95,"reasons":["evidence", 42, -1.5, 1e500,"42"]}`), nil
+	}), 3)
+	decision, err := client.Analyze(context.Background(), Input{Text: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision.Classification != ClassificationUnwanted || decision.Score != 0.95 ||
+		!slices.Equal(decision.Reasons, []string{"evidence", "42"}) {
+		t.Fatalf("decision = %+v, want the original verdict and text reasons", decision)
+	}
+	if attempts.Load() != 1 {
+		t.Fatalf("attempts = %d, want 1", attempts.Load())
+	}
+}
+
 func TestAnalyzeRetriesMalformedDecision(t *testing.T) {
 	var attempts atomic.Int32
 	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if attempts.Add(1) == 1 {
-			return decisionResponse(`{"classification":"unwanted","score":0.9,"reasons":[1]}`), nil
+			return decisionResponse(`{"classification":"unwanted","score":0.9,"reasons":[true]}`), nil
 		}
 		return decisionResponse(`{"classification":"unwanted","score":0.95,"reasons":["evidence"]}`), nil
 	})
@@ -426,7 +446,7 @@ func TestAnalyzeAccumulatesUsageAcrossRetriesAndErrors(t *testing.T) {
 	var attempts atomic.Int32
 	transport := roundTripFunc(func(*http.Request) (*http.Response, error) {
 		if attempts.Add(1) == 1 {
-			return responseWithUsage(`{"classification":"unwanted","score":0.9,"reasons":[1]}`, 100, 20), nil
+			return responseWithUsage(`{"classification":"unwanted","score":0.9,"reasons":[true]}`, 100, 20), nil
 		}
 		return responseWithUsage(`{"classification":"legitimate","score":0.9,"reasons":[]}`, 80, 10), nil
 	})
@@ -442,7 +462,7 @@ func TestAnalyzeAccumulatesUsageAcrossRetriesAndErrors(t *testing.T) {
 
 func TestAnalyzePreservesUsageWhenRetriesAreExhausted(t *testing.T) {
 	client := retryTestClient(roundTripFunc(func(*http.Request) (*http.Response, error) {
-		return responseWithUsage(`{"classification":"unwanted","score":0.9,"reasons":[1]}`, 25, 5), nil
+		return responseWithUsage(`{"classification":"unwanted","score":0.9,"reasons":[true]}`, 25, 5), nil
 	}), 1)
 	analysis, err := client.Analyze(context.Background(), Input{Text: "test"})
 	if err == nil {
@@ -689,7 +709,7 @@ func TestAnalyzeCategorizesEndpointErrors(t *testing.T) {
 		},
 		{
 			name: "decision JSON",
-			resp: decisionResponse(`{"classification":"unwanted","score":0.9,"reasons":[1]}`),
+			resp: decisionResponse(`{"classification":"unwanted","score":0.9,"reasons":[true]}`),
 			kind: ErrorDecision,
 		},
 	}
