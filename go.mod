@@ -2,7 +2,7 @@ module github.com/PhilAnderson1/MilterGuard
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/mattn/go-isatty v0.0.24
@@ -10,7 +10,7 @@ require (
 	github.com/mjl-/mox v0.0.17
 	github.com/peterh/liner v1.2.3
 	github.com/tdewolff/test v1.0.12
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0
 	gopkg.in/yaml.v3 v3.0.1

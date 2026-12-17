@@ -10,7 +10,7 @@ licence texts are reproduced verbatim in `THIRD_PARTY_LICENSES`.
 | github.com/beorn7/perks | v1.0.1 | `github.com-beorn7-perks.txt` |
 | github.com/cespare/xxhash/v2 | v2.3.0 | `github.com-cespare-xxhash-v2.txt` |
 | github.com/clipperhouse/uax29/v2 | v2.7.0 | `github.com-clipperhouse-uax29-v2.txt` |
-| Go standard library | Go 1.27.4 or later | `go-standard-library.txt` |
+| Go standard library | Go 1.27.5 or later | `go-standard-library.txt` |
 | github.com/dustin/go-humanize | v1.1.0 | `github.com-dustin-go-humanize.txt` |
 | github.com/google/uuid | v1.6.0 | `github.com-google-uuid.txt` |
 | github.com/mattn/go-isatty | v0.0.24 | `github.com-mattn-go-isatty.txt` |
@@ -28,7 +28,7 @@ licence texts are reproduced verbatim in `THIRD_PARTY_LICENSES`.
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | `github.com-remyoudompheng-bigfft.txt` |
 | github.com/tdewolff/parse/v2 (source fork) | v2.8.20 | `github.com-tdewolff-parse-v2.txt` |
 | golang.org/x/net/html (source fork) | x/net v0.62.0 | `golang.org-x-net.txt` |
-| golang.org/x/net | v0.63.0 | `golang.org-x-net.txt` |
+| golang.org/x/net | v0.64.0 | `golang.org-x-net.txt` |
 | golang.org/x/sys | v0.50.0 | `golang.org-x-sys.txt` |
 | golang.org/x/text | v0.44.0 | `golang.org-x-text.txt` |
 | google.golang.org/protobuf | v1.36.12 | `google.golang.org-protobuf.txt`, `google.golang.org-protobuf-patents.txt` |

@@ -141,7 +141,7 @@ not a controlled or comparative benchmark. Evaluation is ongoing.
 
 ## Build and install from source
 
-Building requires Go 1.27.4 or later:
+Building requires Go 1.27.5 or later:
 
 ```sh
 git clone https://github.com/PhilAnderson1/MilterGuard.git
