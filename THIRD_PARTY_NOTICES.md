@@ -14,7 +14,7 @@ licence texts are reproduced verbatim in `THIRD_PARTY_LICENSES`.
 | github.com/dustin/go-humanize | v1.1.0 | `github.com-dustin-go-humanize.txt` |
 | github.com/google/uuid | v1.6.0 | `github.com-google-uuid.txt` |
 | github.com/mattn/go-isatty | v0.0.24 | `github.com-mattn-go-isatty.txt` |
-| github.com/mattn/go-runewidth | v0.0.31 | `github.com-mattn-go-runewidth.txt` |
+| github.com/mattn/go-runewidth | v0.0.33 | `github.com-mattn-go-runewidth.txt` |
 | github.com/mjl-/adns | v0.0.0-20260809141028-22f885debe71 | `github.com-mjl-adns.txt` |
 | github.com/mjl-/flate | v0.0.0-20250221133712-6372d09eb978 | `github.com-mjl-flate.txt` |
 | github.com/mjl-/mox | v0.0.17 | `github.com-mjl-mox.txt` |
@@ -28,17 +28,17 @@ licence texts are reproduced verbatim in `THIRD_PARTY_LICENSES`.
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | `github.com-remyoudompheng-bigfft.txt` |
 | github.com/tdewolff/parse/v2 (source fork) | v2.8.20 | `github.com-tdewolff-parse-v2.txt` |
 | golang.org/x/net/html (source fork) | x/net v0.62.0 | `golang.org-x-net.txt` |
-| golang.org/x/net | v0.64.0 | `golang.org-x-net.txt` |
-| golang.org/x/sys | v0.50.0 | `golang.org-x-sys.txt` |
-| golang.org/x/text | v0.44.0 | `golang.org-x-text.txt` |
+| golang.org/x/net | v0.65.0 | `golang.org-x-net.txt` |
+| golang.org/x/sys | v0.51.0 | `golang.org-x-sys.txt` |
+| golang.org/x/text | v0.45.0 | `golang.org-x-text.txt` |
 | google.golang.org/protobuf | v1.36.12 | `google.golang.org-protobuf.txt`, `google.golang.org-protobuf-patents.txt` |
 | gopkg.in/yaml.v3 | v3.0.1 | `gopkg.in-yaml.v3.txt` |
 | Mozilla Public Suffix List data embedded by Mox | Mox v0.0.17 snapshot | `mozilla-public-license-2.0.txt` |
 | modernc.org/libc | v1.80.1 | `modernc.org-libc.txt` |
 | Third-party code incorporated by modernc.org/libc | bundled with v1.80.1 | `modernc.org-libc-third-party.md` |
 | modernc.org/mathutil | v1.7.1 | `modernc.org-mathutil.txt` |
-| modernc.org/memory | v1.13.1 | `modernc.org-memory.txt` |
-| mmap-go code incorporated by modernc.org/memory | bundled with v1.13.1 | `modernc.org-memory-mmap-go.txt` |
+| modernc.org/memory | v1.13.2 | `modernc.org-memory.txt` |
+| mmap-go code incorporated by modernc.org/memory | bundled with v1.13.2 | `modernc.org-memory-mmap-go.txt` |
 | modernc.org/sqlite | v1.64.0 | `modernc.org-sqlite.txt` |
 | Third-party code incorporated by modernc.org/sqlite | bundled with v1.64.0 | `modernc.org-sqlite-third-party.md` |
 | SQLite incorporated by modernc.org/sqlite | bundled with v1.64.0 | `sqlite-public-domain.txt` |

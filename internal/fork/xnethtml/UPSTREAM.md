@@ -5,7 +5,7 @@ This directory is a source fork of `golang.org/x/net/html` from tag
 
 Upstream reviewed through 2026-12-18:
 
-- Latest release: `v0.64.0`, commit `65c284c7f939c05cc59a39ffb1ce2d420c74c273`.
+- Latest release: `v0.65.0`, commit `58ee280cb858adbec19a82a7ed60523faa49953b`.
 - Reviewed commit: `75aa760ea88cde3a7255aa9e4c0f4b7bb8b5ea2e` (master).
 - All 18 published Go vulnerability reports affecting the copied HTML package
   had fixes at or before v0.62.0. No HTML parser, tokenizer, renderer, atom or
