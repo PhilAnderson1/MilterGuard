@@ -39,6 +39,9 @@ func equalAttribute(left, right string, insensitive bool, guard *MatchControl) b
 }
 
 func matchIncludeResource(needle, value string, insensitive bool, guard *MatchControl) bool {
+	if needle == "" {
+		return false
+	}
 	start := 0
 	nextCheck := attributeScanChunk
 	for i := 0; i < len(value); i++ {
@@ -58,8 +61,7 @@ func matchIncludeResource(needle, value string, insensitive bool, guard *MatchCo
 	return start < len(value) && equalAttribute(value[start:], needle, insensitive, guard)
 }
 
-// Match the prior TrimSpace(value)!="" semantics without one uninterruptible
-// scan over a large whitespace-only attribute. Unicode whitespace is preserved.
+// Match the existing :empty whitespace semantics with interruptible scans.
 func nonBlankAttribute(value string, guard *MatchControl) bool {
 	next := attributeScanChunk
 	for i := 0; i < len(value); {
@@ -77,26 +79,26 @@ func nonBlankAttribute(value string, guard *MatchControl) bool {
 	return false
 }
 
-func (t attrSelector) matchValue(value string, guard *MatchControl) bool {
+func (t attrSelector) matchValue(value string, insensitive bool, guard *MatchControl) bool {
 	switch t.operation {
 	case "=", "!=":
-		return equalAttribute(value, t.val, t.insensitive, guard)
+		return equalAttribute(value, t.val, insensitive, guard)
 	case "~=":
-		return matchIncludeResource(t.val, value, t.insensitive, guard)
+		return matchIncludeResource(t.val, value, insensitive, guard)
 	case "|=":
-		return equalAttribute(value, t.val, t.insensitive, guard) ||
-			len(value) > len(t.val) && value[len(t.val)] == '-' && equalAttribute(value[:len(t.val)], t.val, t.insensitive, guard)
+		return equalAttribute(value, t.val, insensitive, guard) ||
+			len(value) > len(t.val) && value[len(t.val)] == '-' && equalAttribute(value[:len(t.val)], t.val, insensitive, guard)
 	case "^=", "$=", "*=":
-		if !nonBlankAttribute(value, guard) || len(value) < len(t.val) {
+		if len(t.val) == 0 || len(value) < len(t.val) {
 			return false
 		}
 		switch t.operation {
 		case "^=":
-			return equalAttribute(value[:len(t.val)], t.val, t.insensitive, guard)
+			return equalAttribute(value[:len(t.val)], t.val, insensitive, guard)
 		case "$=":
-			return equalAttribute(value[len(value)-len(t.val):], t.val, t.insensitive, guard)
+			return equalAttribute(value[len(value)-len(t.val):], t.val, insensitive, guard)
 		default:
-			return t.contains(value, guard)
+			return t.contains(value, insensitive, guard)
 		}
 	}
 	return false
@@ -126,14 +128,18 @@ func sameAttributeByte(a, b byte, insensitive bool) bool {
 	}
 	return a == b
 }
-func (t attrSelector) contains(value string, guard *MatchControl) bool {
+func (t attrSelector) contains(value string, insensitive bool, guard *MatchControl) bool {
 	if len(t.val) == 0 {
-		return true
+		return false
 	}
 	// Select the comparison once, outside the byte loop. The two small loops
 	// avoid paying for case-mode dispatch on every byte of a large attribute.
 	nextCheck := attributeScanChunk
-	if t.insensitive {
+	if insensitive {
+		failure := t.failure
+		if t.caseMode == attributeCaseHTMLInsensitive {
+			failure = t.foldedFailure
+		}
 		for i, matched := 0, 0; i < len(value); i++ {
 			if i >= nextCheck {
 				nextCheck = i + attributeScanChunk
@@ -142,7 +148,7 @@ func (t attrSelector) contains(value string, guard *MatchControl) bool {
 			}
 			c := foldASCII(value[i])
 			for matched > 0 && c != foldASCII(t.val[matched]) {
-				matched = t.failure[matched-1]
+				matched = failure[matched-1]
 			}
 			if c == foldASCII(t.val[matched]) {
 				matched++

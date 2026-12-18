@@ -3,6 +3,15 @@
 This directory is a source fork of `github.com/tdewolff/parse/v2` from tag
 `v2.8.20`, commit `0013eb97556f32f355b0a9845250cc195661b0a2`.
 
+Upstream reviewed through 2026-12-18:
+
+- Latest release: `v2.25.0`.
+- Reviewed commit: `a93a75dbc300f6259cae2badc981e57ce596fee9` (master and tag).
+- No published vulnerabilities in the module were found in the Go or GitHub
+  advisory databases. The upstream fix for stray closing tokens reducing the
+  CSS nesting counter below zero is already covered by the local guarded
+  delimiter handling. Remaining changes concern the uncopied JavaScript parser.
+
 It originally copied the complete root package, buffer package, and CSS
 lexer/parser package with their upstream tests. Unused diagnostic helpers,
 binary readers and writers, data-URI decoding, indentation helpers, and the

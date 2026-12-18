@@ -294,7 +294,7 @@ var selectorTests = []selectorTest{
 	{
 		`<p class=" ">This text should be green.</p><p>This text should be green.</p>`,
 		`p[class$=" "]`,
-		[]string{},
+		[]string{`<p class=" ">This text should be green.</p>`},
 	},
 	{
 		`<p class="">This text should be green.</p><p>This text should be green.</p>`,
@@ -304,7 +304,7 @@ var selectorTests = []selectorTest{
 	{
 		`<p class=" ">This text should be green.</p><p>This text should be green.</p>`,
 		`p[class^=" "]`,
-		[]string{},
+		[]string{`<p class=" ">This text should be green.</p>`},
 	},
 	{
 		`<p class="">This text should be green.</p><p>This text should be green.</p>`,
@@ -314,7 +314,7 @@ var selectorTests = []selectorTest{
 	{
 		`<p class=" ">This text should be green.</p><p>This text should be green.</p>`,
 		`p[class*=" "]`,
-		[]string{},
+		[]string{`<p class=" ">This text should be green.</p>`},
 	},
 	{
 		`<p class="">This text should be green.</p><p>This text should be green.</p>`,

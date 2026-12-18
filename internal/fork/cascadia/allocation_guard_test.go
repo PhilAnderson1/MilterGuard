@@ -61,7 +61,8 @@ func TestLongAttributeOperationsStopInsideScan(t *testing.T) {
 		{`.needle`, "class", strings.Repeat("x ", 4096) + "needle"},
 		{`[x*="needle" i]`, "x", strings.Repeat("x", 8192) + "needle"},
 		{`[x*="needle"]`, "x", strings.Repeat("x", 8192) + "needle"},
-		{`[x^=""]`, "x", strings.Repeat("\u2003", 8192)},
+		{`[x^="` + strings.Repeat("\u2003", 2048) + `"]`, "x", strings.Repeat("\u2003", 8192)},
+		{`[type*="needle"]`, "type", strings.Repeat("x", 8192) + "NEEDLE"},
 		{`[x="` + strings.Repeat("a", 8192) + `" i]`, "x", strings.Repeat("A", 8192)},
 	} {
 		group, err := ParseGroup(test.selector)
@@ -131,6 +132,17 @@ func TestSubstringTableAndPositiveMetadataAdmission(t *testing.T) {
 	prefix, substring := compile("^="), compile("*=")
 	if substring-prefix != 1024*int64(unsafe.Sizeof(int(0))) {
 		t.Fatalf("prefix table not independently charged: %d", substring-prefix)
+	}
+	compileHTMLAttribute := func(operator string) int64 {
+		m := resourceguard.NewMemory(1 << 20)
+		_, err := ParseGroupWithMemory(`[type`+operator+`"`+strings.Repeat("a", 1024)+`"]`, m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Used()
+	}
+	if delta := compileHTMLAttribute("*=") - compileHTMLAttribute("^="); delta != 2*1024*int64(unsafe.Sizeof(int(0))) {
+		t.Fatalf("namespace-dependent prefix tables not both charged: %d", delta)
 	}
 	group, err := ParseGroup(`.a.b:hover`)
 	if err != nil {

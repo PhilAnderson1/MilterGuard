@@ -3,6 +3,16 @@
 This directory is a source fork of `golang.org/x/net/html` from tag
 `v0.62.0`, commit `3de643db506517b3e652a13cc0b56034cea6b8e6`.
 
+Upstream reviewed through 2026-12-18:
+
+- Latest release: `v0.64.0`, commit `65c284c7f939c05cc59a39ffb1ce2d420c74c273`.
+- Reviewed commit: `75aa760ea88cde3a7255aa9e4c0f4b7bb8b5ea2e` (master).
+- All 18 published Go vulnerability reports affecting the copied HTML package
+  had fixes at or before v0.62.0. No HTML parser, tokenizer, renderer, atom or
+  charset code changes were made between v0.62.0 and the reviewed commit.
+  The only HTML change was upstream documentation on resource-exhaustion
+  security policy. The local resource guards remain part of MilterGuard.
+
 The root `html` package and its `atom` and `charset` subpackages were copied.
 Imports were rewritten to the MilterGuard-local package paths.
 

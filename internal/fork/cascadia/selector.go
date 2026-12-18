@@ -218,10 +218,37 @@ func (c idSelector) PseudoElement() string {
 	return ""
 }
 
+type attributeCaseMode uint8
+
+const (
+	attributeCaseDefault attributeCaseMode = iota
+	attributeCaseInsensitive
+	attributeCaseSensitive
+	attributeCaseHTMLInsensitive
+)
+
+// HTML attribute values with default ASCII case-insensitive CSS matching.
+// https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors
+var htmlCaseInsensitiveAttributes = map[string]bool{
+	"accept": true, "accept-charset": true, "align": true, "alink": true,
+	"axis": true, "bgcolor": true, "charset": true, "checked": true,
+	"clear": true, "codetype": true, "color": true, "compact": true,
+	"declare": true, "defer": true, "dir": true, "direction": true,
+	"disabled": true, "enctype": true, "face": true, "frame": true,
+	"hreflang": true, "http-equiv": true, "lang": true, "language": true,
+	"link": true, "media": true, "method": true, "multiple": true,
+	"nohref": true, "noresize": true, "noshade": true, "nowrap": true,
+	"readonly": true, "rel": true, "rev": true, "rules": true,
+	"scope": true, "scrolling": true, "selected": true, "shape": true,
+	"target": true, "text": true, "type": true, "valign": true,
+	"valuetype": true, "vlink": true,
+}
+
 type attrSelector struct {
 	key, val, operation string
-	insensitive         bool
+	caseMode            attributeCaseMode
 	failure             []int // immutable substring prefix table, prepared at compilation
+	foldedFailure       []int // additional table when case mode depends on the namespace
 }
 
 // Matches elements by attribute value.
@@ -236,13 +263,15 @@ func (t attrSelector) matchResource(n *html.Node, guard *MatchControl) bool {
 	if n.Type != html.ElementNode {
 		return false
 	}
+	insensitive := t.caseMode == attributeCaseInsensitive ||
+		t.caseMode == attributeCaseHTMLInsensitive && n.Namespace == ""
 	for _, a := range n.Attr {
 		guard.step()
 
 		if a.Key != t.key {
 			continue
 		}
-		matched := t.matchValue(a.Val, guard)
+		matched := t.matchValue(a.Val, insensitive, guard)
 		if t.operation == "!=" {
 			if matched {
 				return false

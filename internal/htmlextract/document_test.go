@@ -1109,6 +1109,32 @@ func TestAttributeSelectorOperatorsAreEvaluated(t *testing.T) {
 	}
 }
 
+func TestAttributeSelectorCorrectionsAffectVisibility(t *testing.T) {
+	doc := inspectHTML(t, `<style>
+		[data-empty*=""]{display:none}
+		[data-spaces*=" "]{display:none}
+		[align="center"]{display:none}
+		[dir="rtl" s]{display:none}
+		[data-escaped="\0"]{display:none}
+	</style>
+	<p data-empty="value">empty selector visible</p>
+	<p data-spaces="  ">spaces concealed</p>
+	<p align="CENTER">default folded attribute concealed</p>
+	<p dir="RTL">explicit sensitive attribute visible</p>
+	<p data-escaped="&#xfffd;">zero escape concealed</p>`)
+	for _, tt := range []struct{ text, want string }{
+		{"empty selector visible", "visible"},
+		{"spaces concealed", "concealed"},
+		{"default folded attribute concealed", "concealed"},
+		{"explicit sensitive attribute visible", "visible"},
+		{"zero escape concealed", "concealed"},
+	} {
+		if got := findText(t, doc, tt.text).Label; got != tt.want {
+			t.Errorf("%s: label = %q, want %q", tt.text, got, tt.want)
+		}
+	}
+}
+
 func TestColourAffectingPaintLayersInvalidateMemo(t *testing.T) {
 	neutral := paintLayer{
 		backgroundKnown: true, imageKnown: true,

@@ -63,6 +63,9 @@ func (p *parser) parseEscape() (result string, err error) {
 			// empty
 		}
 		v, _ := strconv.ParseUint(p.s[start:i], 16, 64)
+		if v == 0 {
+			v = utf8.RuneError
+		}
 		if len(p.s) > i {
 			switch p.s[i] {
 			case '\r':
@@ -414,11 +417,18 @@ func (p *parser) parseAttributeSelector() (attrSelector, error) {
 		return attrSelector{}, ErrInvalidSelector
 	}
 
-	// check if the attribute contains an ignore case flag
-	ignoreCase := false
-	if p.s[p.i] == 'i' || p.s[p.i] == 'I' {
-		ignoreCase = true
+	caseMode := attributeCaseDefault
+	switch p.s[p.i] {
+	case 'i', 'I':
+		caseMode = attributeCaseInsensitive
 		p.i++
+	case 's', 'S':
+		caseMode = attributeCaseSensitive
+		p.i++
+	default:
+		if htmlCaseInsensitiveAttributes[key] {
+			caseMode = attributeCaseHTMLInsensitive
+		}
 	}
 
 	p.skipWhitespace()
@@ -433,9 +443,12 @@ func (p *parser) parseAttributeSelector() (attrSelector, error) {
 
 	switch op {
 	case "=", "!=", "~=", "|=", "^=", "$=", "*=":
-		selector := attrSelector{key: key, val: val, operation: op, insensitive: ignoreCase}
+		selector := attrSelector{key: key, val: val, operation: op, caseMode: caseMode}
 		if op == "*=" && len(val) > 0 {
-			selector.failure = substringFailureWithMemory(val, ignoreCase, p.memory)
+			selector.failure = substringFailureWithMemory(val, caseMode == attributeCaseInsensitive, p.memory)
+			if caseMode == attributeCaseHTMLInsensitive {
+				selector.foldedFailure = substringFailureWithMemory(val, true, p.memory)
+			}
 		}
 		return selector, nil
 	default:

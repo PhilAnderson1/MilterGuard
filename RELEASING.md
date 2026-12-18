@@ -34,16 +34,17 @@ the corresponding file under `THIRD_PARTY_LICENSES/`.
 ## 2. Review the parser forks
 
 Dependabot and `go list -m -u` do not cover source copied into `internal/fork`.
-Read the pinned tag and commit in each provenance file, then compare it with the
-latest upstream release:
+Read the pinned tag, source commit and latest reviewed upstream commit in each
+provenance file, then compare them with the latest upstream release:
 
 - `internal/fork/xnethtml/UPSTREAM.md` — `golang.org/x/net/html`
 - `internal/fork/cascadia/UPSTREAM.md` — `github.com/andybalholm/cascadia`
 - `internal/fork/tdewolffparse/UPSTREAM.md` — `github.com/tdewolff/parse/v2`
 
-Review all upstream changes since the recorded commit, including security fixes,
-parser corrections and tests. Record the outcome even when no source update is
-needed. When updating a fork:
+Review all upstream changes since the last reviewed commit, including security
+fixes, parser corrections and tests. Reconsider previously deferred fixes as
+needed. Record the latest reviewed tag, commit, date and outcome in
+`UPSTREAM.md` even when no source update is needed. When updating a fork:
 
 1. Start from the same upstream package scope recorded in `UPSTREAM.md` at the
    selected tag.

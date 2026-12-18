@@ -42,13 +42,15 @@ func (c attrSelector) String() string {
 		val = fmt.Sprintf(`"%s"`, val)
 	}
 
-	ignoreCase := ""
-
-	if c.insensitive {
-		ignoreCase = " i"
+	caseFlag := ""
+	switch c.caseMode {
+	case attributeCaseInsensitive:
+		caseFlag = " i"
+	case attributeCaseSensitive:
+		caseFlag = " s"
 	}
 
-	return fmt.Sprintf(`[%s%s%s%s]`, c.key, c.operation, val, ignoreCase)
+	return fmt.Sprintf(`[%s%s%s%s]`, c.key, c.operation, val, caseFlag)
 }
 
 func (c relativePseudoClassSelector) String() string {
